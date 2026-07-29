@@ -1,5 +1,6 @@
 .pio/
 sdkconfig.esp32doit-devkit-v1
+sdkconfig.esp32-c3-devkitm-1
 sdkconfig.old
 managed_components/
 dependencies.lock

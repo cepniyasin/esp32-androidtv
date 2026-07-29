@@ -5,15 +5,18 @@ ESP-IDF firmware (built with PlatformIO) that pairs with and controls a Chromeca
 ## Build / flash / monitor
 
 ```
-pio run                 # build
-pio run -t upload       # flash
-pio run -t monitor      # serial log (115200)
-pio run -t menuconfig   # set WiFi SSID/password (menu "Android TV Remote")
+pio run                             # build all envs
+pio run -e <env>                    # build one target, e.g. esp32-c3-devkitm-1
+pio run -e <env> -t upload          # flash
+pio run -e <env> -t monitor         # serial log (115200)
+pio run -e <env> -t menuconfig      # set WiFi SSID/password (menu "Android TV Remote")
 ```
 
-WiFi credentials live in Kconfig (`ATV_WIFI_SSID` / `ATV_WIFI_PASSWORD`, set via menuconfig → stored in `sdkconfig.esp32doit-devkit-v1`, gitignored local state).
+WiFi credentials live in Kconfig (`ATV_WIFI_SSID` / `ATV_WIFI_PASSWORD`, set via menuconfig → stored per-env in `sdkconfig.<env>`, gitignored local state — each board target keeps its own WiFi config).
 
-Target board: DOIT ESP32 DevKit v1 (`esp32doit-devkit-v1`, WROOM-32, 4 MB flash, no PSRAM).
+Target boards (two `platformio.ini` envs, same `main/` sources — no core-pinning or board-specific code paths, so both build from one codebase):
+- `esp32doit-devkit-v1` — DOIT ESP32 DevKit v1, WROOM-32 (dual-core Xtensa), 4 MB flash, no PSRAM.
+- `esp32-c3-devkitm-1` — ESP32-C3-MINI-1 (single-core RISC-V), 4 MB flash, no PSRAM.
 
 ## Layout
 
