@@ -33,8 +33,9 @@ install, no soldering.
 
 ## Quick start
 
-Hardware: an ESP32 dev board (tested: DOIT ESP32 DevKit v1 / WROOM-32) and a
-Chromecast with Google TV on the same WiFi network.
+Hardware: an ESP32 dev board (tested: DOIT ESP32 DevKit v1 / WROOM-32, and
+ESP32-C3-MINI-1 4 MB boards) and a Chromecast with Google TV on the same WiFi
+network.
 Software: [PlatformIO Core](https://platformio.org/install/cli) and `openssl`.
 
 ```sh
@@ -44,21 +45,25 @@ git clone <this repo> && cd esp32-androidtv
 ./tools/gen_cert.sh
 
 # 2. Configure WiFi credentials and the TV's IP address
-pio run -t menuconfig          # menu: "Android TV Remote"
+pio run -e <env> -t menuconfig          # menu: "Android TV Remote"
 
 # 3. Build and flash (board plugged in via USB)
-pio run -t upload
+pio run -e <env> -t upload
 
 # 4. Pair: open the web UI from any device on the same WiFi
 #    http://androidtv-remote.local/  (or the IP printed on serial)
 #    The TV shows a 6-character code -> type it into the page -> done.
 ```
 
+`<env>` is one of the environments in `platformio.ini`:
+`esp32doit-devkit-v1` (WROOM-32) or `esp32-c3-devkitm-1` (ESP32-C3-MINI-1).
+Both build from the same `main/` sources — pick the one matching your board.
+
 That's it. The remote reconnects automatically on every boot from then on.
 
-> If your board uses a different module, change `board = esp32doit-devkit-v1`
-> in `platformio.ini` (any 4 MB-flash ESP32 works; ESP8266 does not — not
-> enough RAM for mutual TLS).
+> If your board uses a different module, add a new `[env:...]` section in
+> `platformio.ini` (any 4 MB-flash ESP32 works; ESP8266 does not — not enough
+> RAM for mutual TLS).
 
 ---
 
@@ -94,7 +99,7 @@ directly to the TV's own local WebSocket remote-control API instead,
 bypassing the Chromecast entirely:
 
 ```sh
-pio run -t menuconfig    # menu: "Android TV Remote" -> "Samsung TV IP address"
+pio run -e <env> -t menuconfig    # menu: "Android TV Remote" -> "Samsung TV IP address"
 ```
 
 - Set it to the Samsung TV's LAN IP (leave empty to disable this entirely —
@@ -178,10 +183,10 @@ tools/              gen_cert.sh, gen_proto.sh, test_host.sh, bump_version.sh
 ## Development
 
 ```sh
-pio run                  # build
-pio run -t upload        # flash
-pio run -t monitor       # serial log, 115200 baud
-./tools/test_host.sh     # host-side unit tests (framing vs. golden bytes)
+pio run                       # build all envs
+pio run -e <env> -t upload    # flash
+pio run -e <env> -t monitor   # serial log, 115200 baud
+./tools/test_host.sh          # host-side unit tests (framing vs. golden bytes)
 ```
 
 - **Protos changed?** `pip install nanopb==0.4.9.1`, then `./tools/gen_proto.sh`
@@ -191,7 +196,7 @@ pio run -t monitor       # serial log, 115200 baud
   the reference implementation. The pairing oracle is derived from *your*
   client cert — rerun it if the cert is ever regenerated.
 - **Web UI changes** live in `web/index.html` and are embedded at build time —
-  edit, `pio run -t upload`, refresh the page (it's served `no-store`, so no
+  edit, `pio run -e <env> -t upload`, refresh the page (it's served `no-store`, so no
   cache tricks needed).
 - `CLAUDE.md` records protocol ground truth and hard-won device quirks — read
   it before touching pairing, keepalive, or key-direction logic.
@@ -256,7 +261,7 @@ CSS next to the existing entries:
 
 With three or more apps, consider `#apps { grid-template-columns: repeat(3, 1fr); }`.
 
-**3. Reflash** (`pio run -t upload`) and refresh the page — the UI is
+**3. Reflash** (`pio run -e <env> -t upload`) and refresh the page — the UI is
 embedded in the firmware. Links longer than 127 characters are rejected
 (`APP_LINK_MAX` in `main/app_state.h`).
 
@@ -296,7 +301,7 @@ embedded in the firmware. Links longer than 127 characters are rejected
   `ATV_TV_IP` (menuconfig) matches its current IP; a DHCP change moves it.
 - **Re-pairing needed** (TV factory reset, etc.): on the TV, remove old
   paired devices under Settings → Remotes & Accessories if present; then
-  erase the ESP32's paired flag with `pio run -t erase` + reflash (NVS is
+  erase the ESP32's paired flag with `pio run -e <env> -t erase` + reflash (NVS is
   wiped), or clear just NVS. Keep `certs/` — regenerate only if you also
   intend to re-pair.
 - **First build on Arch/Python 3.14** — the espressif32 builder pins
