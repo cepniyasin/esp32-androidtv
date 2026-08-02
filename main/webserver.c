@@ -253,6 +253,59 @@ static esp_err_t app_post_handler(httpd_req_t *req)
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
+// Accepts {"text":"hello world"}; queues the string to be typed into the
+// TV's focused text field (search boxes, login forms) over the IME path.
+// Uses cJSON (not json_get_str) so escapes/spaces/UTF-8 survive intact.
+static esp_err_t text_post_handler(httpd_req_t *req)
+{
+    char body[512] = {0};
+    if (req->content_len == 0 || req->content_len >= sizeof(body)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad body size");
+        return ESP_FAIL;
+    }
+    int received = 0;
+    while (received < (int)req->content_len) {
+        int r = httpd_req_recv(req, body + received, req->content_len - received);
+        if (r <= 0) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "recv failed");
+            return ESP_FAIL;
+        }
+        received += r;
+    }
+    body[received] = '\0';
+
+    cJSON *root = cJSON_Parse(body);
+    if (root == NULL) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid JSON");
+        return ESP_FAIL;
+    }
+    cJSON *text = cJSON_GetObjectItem(root, "text");
+    if (!cJSON_IsString(text) || text->valuestring[0] == '\0') {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "missing text");
+        return ESP_FAIL;
+    }
+    if (strlen(text->valuestring) >= TEXT_MAX) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "text too long");
+        return ESP_FAIL;
+    }
+    char out[TEXT_MAX];
+    strlcpy(out, text->valuestring, sizeof(out));
+    cJSON_Delete(root);
+
+    if (!g_atv_status.connected) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not connected to the TV");
+        return ESP_FAIL;
+    }
+    if (xQueueSend(g_text_queue, out, 0) != pdTRUE) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "queue full");
+        return ESP_FAIL;
+    }
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
 // GET /api/shortcuts -> {"items":[{"label":"..","app_id":".."},...]}. The
 // web UI renders one launch button per entry; app_id is the same deep-link
 // a button then POSTs back to /api/app. Falls back to built-in defaults
@@ -452,8 +505,8 @@ esp_err_t webserver_start(void)
     // Phones hold several keep-alive connections; without LRU purge the
     // server starts refusing new requests, which looks like dropouts.
     config.lru_purge_enable = true;
-    // Default is 8; we register 12 (page, manifest, 3 icons, 7 API).
-    config.max_uri_handlers = 14;
+    // Default is 8; we register 13 (page, manifest, 3 icons, 8 API).
+    config.max_uri_handlers = 15;
     // The shortcuts handlers put an AppShortcuts struct (~1.6 KB) and a
     // serialize buffer on the stack; the 4 KB default is too tight for that.
     config.stack_size = 8192;
@@ -478,6 +531,9 @@ esp_err_t webserver_start(void)
     };
     static const httpd_uri_t app_uri = {
         .uri = "/api/app", .method = HTTP_POST, .handler = app_post_handler
+    };
+    static const httpd_uri_t text_uri = {
+        .uri = "/api/text", .method = HTTP_POST, .handler = text_post_handler
     };
     static const httpd_uri_t shortcuts_get_uri = {
         .uri = "/api/shortcuts", .method = HTTP_GET, .handler = shortcuts_get_handler
@@ -509,6 +565,7 @@ esp_err_t webserver_start(void)
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &pair_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &key_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &app_uri));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &text_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &shortcuts_get_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &shortcuts_post_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &logs_uri));

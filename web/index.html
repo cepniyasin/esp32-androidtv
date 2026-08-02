@@ -235,6 +235,17 @@
     display: flex; align-items: center; justify-content: center;
   }
 
+  /* free-text entry: types into the TV's focused field (search/login) */
+  #textbar { display: flex; gap: 12px; }
+  #textinput {
+    flex: 1; min-width: 0; height: 52px; font: inherit; font-size: 1rem;
+    user-select: text; -webkit-user-select: text;  /* input stays editable */
+    background: #10151b; color: #e8eaed;
+    border: 1px solid #333b45; border-radius: 10px; padding: 0 14px;
+  }
+  #textinput::placeholder { color: #5a626c; }
+  #textsend { width: 64px; flex: none; color: #bdc1c6; }
+
   /* app shortcuts (row is data-driven; see loadShortcuts() below) */
   #appsblock { display: flex; flex-direction: column; gap: 10px; }
   #apps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -413,6 +424,15 @@
       </button>
     </div>
 
+    <form id="textbar" autocomplete="off">
+      <input id="textinput" type="text" maxlength="127" placeholder="Type to send…"
+             autocomplete="off" autocapitalize="off" autocorrect="off"
+             spellcheck="false" enterkeyhint="send">
+      <button id="textsend" type="submit" aria-label="Send text">
+        <svg viewBox="0 0 24 24"><path d="M4 12h13"/><polyline points="12 6 18 12 12 18"/></svg>
+      </button>
+    </form>
+
     <div id="appsblock">
       <div id="apps"></div>
       <button id="editapps">Edit shortcuts</button>
@@ -504,6 +524,30 @@ function post(url, body, el) {
   return keyChain;
 }
 const sendKey = (key, direction = 'SHORT', el) => post('/api/key', {key, direction}, el);
+
+// Free text goes straight to the TV's focused field (search boxes, logins)
+// via /api/text — no key ordering to preserve, so it skips keyChain. The
+// field is only cleared on success, so a failed send leaves it to retry.
+const textForm = document.getElementById('textbar');
+const textInput = document.getElementById('textinput');
+const textSend = document.getElementById('textsend');
+textForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = textInput.value;
+  if (!text) return;
+  markSending(textSend);
+  try {
+    const r = await fetch('/api/text', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text}),
+    });
+    markSent(textSend, r.ok);
+    if (r.ok) textInput.value = '';
+  } catch (e) {
+    markSent(textSend, false);
+  }
+});
 
 // A press shorter than this is a tap (single SHORT). Only a real hold
 // sends the START_LONG/END_LONG pair — rapid long-press pairs make the
