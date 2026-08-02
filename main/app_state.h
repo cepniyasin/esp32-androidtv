@@ -70,6 +70,12 @@ extern QueueHandle_t g_key_queue;
 #define APP_LINK_MAX 128
 extern QueueHandle_t g_app_queue;  // item: char[APP_LINK_MAX]
 
+// Text to type into the currently focused field on the TV (search boxes,
+// login forms, ...) via the IME batch-edit path (RemoteImeBatchEdit). One
+// UTF-8 string per submission; bounded by RemoteImeObject.value (128 bytes).
+#define TEXT_MAX 128
+extern QueueHandle_t g_text_queue;  // item: char[TEXT_MAX]
+
 void app_state_init(void);
 
 const char *atv_state_str(atv_state_t s);

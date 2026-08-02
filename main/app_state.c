@@ -6,6 +6,7 @@ QueueHandle_t g_pair_code_queue;
 EventGroupHandle_t g_pair_events;
 QueueHandle_t g_key_queue;
 QueueHandle_t g_app_queue;
+QueueHandle_t g_text_queue;
 
 void app_state_init(void)
 {
@@ -13,6 +14,7 @@ void app_state_init(void)
     g_pair_events = xEventGroupCreate();
     g_key_queue = xQueueCreate(8, sizeof(key_cmd_t));
     g_app_queue = xQueueCreate(2, APP_LINK_MAX);
+    g_text_queue = xQueueCreate(2, TEXT_MAX);
     g_atv_status.state = ATV_STATE_BOOT;
     g_atv_status.power = ATV_POWER_UNKNOWN;
 }

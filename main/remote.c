@@ -115,10 +115,35 @@ static esp_err_t send_key(atv_tls_t *tls, const key_cmd_t *cmd)
     return send_msg(tls, &m);
 }
 
+// Builds a RemoteImeBatchEdit that types `text` into the TV's focused text
+// field (search boxes, login forms). Mirrors androidtvremote2's send_text:
+// insert=1, an ImeObject whose start/end are len(text)-1 and value is the
+// string, using the ime/field counters the TV last handed us. Only text up
+// to RemoteImeObject.value's capacity (see .options) is carried.
+static esp_err_t send_text(atv_tls_t *tls, const char *text,
+                           int ime_counter, int ime_field_counter)
+{
+    remote_RemoteMessage m = remote_RemoteMessage_init_zero;
+    m.has_remote_ime_batch_edit = true;
+    m.remote_ime_batch_edit.ime_counter = ime_counter;
+    m.remote_ime_batch_edit.field_counter = ime_field_counter;
+    m.remote_ime_batch_edit.edit_info_count = 1;
+    remote_RemoteEditInfo *ei = &m.remote_ime_batch_edit.edit_info[0];
+    ei->insert = 1;
+    ei->has_text_field_status = true;
+    int pos = (int)strlen(text) - 1;
+    ei->text_field_status.start = pos;
+    ei->text_field_status.end = pos;
+    strlcpy(ei->text_field_status.value, text, sizeof(ei->text_field_status.value));
+    return send_msg(tls, &m);
+}
+
 // Handles one message from the TV; fills reply and returns true if a reply
 // should be sent. active_features is ANDed with the device's on configure.
+// ime_counter/ime_field_counter track the values the TV stamps on its
+// remote_ime_batch_edit updates; send_text echoes them back.
 static bool handle_msg(const remote_RemoteMessage *in, remote_RemoteMessage *out,
-                       int *active_features)
+                       int *active_features, int *ime_counter, int *ime_field_counter)
 {
     if (in->has_remote_configure) {
         *active_features &= in->remote_configure.code1 ? in->remote_configure.code1
@@ -156,6 +181,14 @@ static bool handle_msg(const remote_RemoteMessage *in, remote_RemoteMessage *out
         g_atv_status.state = ATV_STATE_CONNECTED;
         return false;
     }
+    if (in->has_remote_ime_batch_edit) {
+        // The TV owns these counters; remember its latest so our next
+        // send_text is accepted against the current field (reference:
+        // androidtvremote2 updates them the same way).
+        *ime_counter = in->remote_ime_batch_edit.ime_counter;
+        *ime_field_counter = in->remote_ime_batch_edit.field_counter;
+        return false;
+    }
     if (in->has_remote_set_volume_level) {
         g_atv_status.vol_level = in->remote_set_volume_level.volume_level;
         g_atv_status.vol_max = in->remote_set_volume_level.volume_max;
@@ -180,6 +213,10 @@ static esp_err_t send_ping_probe(atv_tls_t *tls)
 esp_err_t remote_session(atv_tls_t *tls)
 {
     int active_features = FEATURES_DEFAULT;
+    // Reset per connection: the TV re-establishes IME state on each control
+    // session, so a stale counter from a previous connection would be wrong.
+    int ime_counter = 0;
+    int ime_field_counter = 0;
     int64_t last_rx_us = esp_timer_get_time();
     bool probe_outstanding = false;
     int64_t probe_sent_us = 0;
@@ -211,6 +248,14 @@ esp_err_t remote_session(atv_tls_t *tls)
                 ESP_LOGI(TAG, "launching app link: %s", link);
                 if (send_msg(tls, &m) != ESP_OK) {
                     xQueueSendToFront(g_app_queue, link, 0);
+                    return ESP_FAIL;
+                }
+            }
+            char text[TEXT_MAX];
+            while (g_text_queue && xQueueReceive(g_text_queue, text, 0) == pdTRUE) {
+                ESP_LOGI(TAG, "typing text (%d chars)", (int)strlen(text));
+                if (send_text(tls, text, ime_counter, ime_field_counter) != ESP_OK) {
+                    xQueueSendToFront(g_text_queue, text, 0);
                     return ESP_FAIL;
                 }
             }
@@ -250,7 +295,7 @@ esp_err_t remote_session(atv_tls_t *tls)
             continue;
         }
         remote_RemoteMessage out = remote_RemoteMessage_init_zero;
-        if (handle_msg(&in, &out, &active_features)) {
+        if (handle_msg(&in, &out, &active_features, &ime_counter, &ime_field_counter)) {
             if (send_msg(tls, &out) != ESP_OK) {
                 return ESP_FAIL;
             }
