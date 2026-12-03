@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
@@ -61,9 +62,14 @@ extern EventGroupHandle_t g_pair_events;
 // value: SHORT for taps, START_LONG/END_LONG for press-and-hold (volume
 // keys only respond to the press/release pair on Chromecast).
 typedef struct {
-    int code;       // RemoteKeyCode
-    int direction;  // RemoteDirection
+    int code;            // RemoteKeyCode
+    int direction;       // RemoteDirection
+    int64_t queued_us;   // esp_timer_get_time() when the web handler queued it
 } key_cmd_t;
+// A key older than this when the session gets to it is dropped instead of
+// sent: after a reconnect (up to ~15 s) a replayed POWER/OK would land long
+// after the user gave up on it.
+#define KEY_MAX_AGE_MS 2000
 extern QueueHandle_t g_key_queue;
 
 // App deep links for RemoteAppLinkLaunchRequest (e.g. "netflix://home").

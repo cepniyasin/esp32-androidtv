@@ -8,6 +8,7 @@
 #include "app_state.h"
 #include "cJSON.h"
 #include "esp_http_server.h"
+#include "esp_timer.h"
 #include "esp_log.h"
 #include "logbuf.h"
 #include "mdns.h"
@@ -219,6 +220,7 @@ static esp_err_t key_post_handler(httpd_req_t *req)
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not connected to the TV");
         return ESP_FAIL;
     }
+    cmd.queued_us = esp_timer_get_time();
     if (xQueueSend(g_key_queue, &cmd, 0) != pdTRUE) {
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "key queue full");
         return ESP_FAIL;
