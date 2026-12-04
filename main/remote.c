@@ -28,8 +28,10 @@ static const char *TAG = "remote";
 // arrive within PING_REPLY_MS.
 #define PING_PROBE_MS 10000
 #define PING_REPLY_MS 5000
-// Poll granularity for the key queue while waiting for TV messages.
-#define POLL_TIMEOUT_MS 200
+// Poll granularity for the key queue while waiting for TV messages. This is
+// the worst-case delay between a web key press and it leaving for the TV,
+// so keep it short; a 1-byte read timing out every 20 ms is cheap.
+#define POLL_TIMEOUT_MS 20
 
 static const struct {
     const char *name;
@@ -192,9 +194,16 @@ esp_err_t remote_session(atv_tls_t *tls)
         if (r == MBEDTLS_ERR_SSL_TIMEOUT) {
             key_cmd_t cmd;
             while (g_key_queue && xQueueReceive(g_key_queue, &cmd, 0) == pdTRUE) {
+                int64_t age_ms = (esp_timer_get_time() - cmd.queued_us) / 1000;
+                if (age_ms > KEY_MAX_AGE_MS) {
+                    ESP_LOGW(TAG, "dropping stale key %d (queued %lld ms ago)",
+                             cmd.code, (long long)age_ms);
+                    continue;
+                }
                 if (send_key(tls, &cmd) != ESP_OK) {
-                    // Put the command back so it survives the reconnect
-                    // instead of a press silently vanishing.
+                    // Put the command back so it survives a quick reconnect
+                    // instead of a press silently vanishing; the age check
+                    // above drops it if the reconnect takes too long.
                     xQueueSendToFront(g_key_queue, &cmd, 0);
                     return ESP_FAIL;
                 }
