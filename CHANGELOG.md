@@ -1,3 +1,10 @@
+## [0.5.2](https://github.com/cepniyasin/esp32-androidtv/compare/v0.5.1...v0.5.2) (2026-12-04)
+
+
+### Performance Improvements
+
+* send key presses sooner and drop stale ones after reconnect ([#19](https://github.com/cepniyasin/esp32-androidtv/issues/19)) ([3c4d06a](https://github.com/cepniyasin/esp32-androidtv/commit/3c4d06a2202c171c7293d5c87f07d66b3dec01bb))
+
 ## [0.5.1](https://github.com/cepniyasin/esp32-androidtv/compare/v0.5.0...v0.5.1) (2026-12-03)
 
 
