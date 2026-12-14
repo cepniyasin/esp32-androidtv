@@ -297,6 +297,12 @@ embedded in the firmware. Links longer than 127 characters are rejected
 - **Web page unreachable but serial says connected** — check that your
   browser device and the ESP32 are on the *same* SSID; guest networks often
   isolate clients from other networks (this cost us an evening).
+- **Two boards on the same network** — both announce
+  `androidtv-remote.local`. Whichever boots first keeps that name; the other
+  renames itself to `http://androidtv-remote-2.local/`. With the other board
+  off, or booted after, a board always gets the plain name. If both power up
+  together (e.g. after a power cut), either one may win. Phones can cache the
+  old answer for a minute after you switch boards; toggle WiFi to refresh.
 - **TV shows no pairing code** — make sure the Chromecast is awake, and that
   `ATV_TV_IP` (menuconfig) matches its current IP; a DHCP change moves it.
 - **Re-pairing needed** (TV factory reset, etc.): on the TV, remove old
@@ -308,7 +314,8 @@ embedded in the firmware. Links longer than 127 characters are rejected
   `pydantic<2.12`, which can't build on 3.14. Install
   `idf-component-manager`, `esp-idf-kconfig`, and `pydantic>=2.12` into
   `~/.platformio/penv/.espidf-*/` manually and create
-  `~/.platformio/packages/framework-espidf/.pio_skip_pypackages` (details in
+  `~/.platformio/packages/framework-espidf@3.50503.0/.pio_skip_pypackages`
+  (the IDF 5.5.3 package `platformio.ini` pins; details in
   `PLAN.md` §0).
 
 ## Security model
