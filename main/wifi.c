@@ -19,11 +19,20 @@ static EventGroupHandle_t s_wifi_events;
 static void event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
+#if CONFIG_ATV_WIFI_MAX_TX_POWER > 0
+        // Must follow esp_wifi_start(); set here so the first attempt is already capped.
+        esp_err_t err = esp_wifi_set_max_tx_power(CONFIG_ATV_WIFI_MAX_TX_POWER);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Setting max TX power failed: %s", esp_err_to_name(err));
+        }
+#endif
         esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         // Retry immediately: the driver paces reconnect attempts itself, and
         // sleeping here would stall the shared event loop task.
-        ESP_LOGW(TAG, "Disconnected, retrying...");
+        // Reason 2 (AUTH_EXPIRE) = router never answered: see ATV_WIFI_MAX_TX_POWER.
+        wifi_event_sta_disconnected_t *event = (wifi_event_sta_disconnected_t *)data;
+        ESP_LOGW(TAG, "Disconnected (reason %d), retrying...", event->reason);
         esp_wifi_connect();
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *event = (ip_event_got_ip_t *)data;

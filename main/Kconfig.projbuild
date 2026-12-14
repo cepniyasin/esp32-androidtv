@@ -12,6 +12,16 @@ menu "Android TV Remote"
         help
             Password of the WiFi network (leave empty for open networks).
 
+    config ATV_WIFI_MAX_TX_POWER
+        int "WiFi max TX power (0.25 dBm units, 0 = driver default)"
+        range 0 80
+        default 0
+        help
+            Caps transmit power. Small ESP32-C3 boards (SuperMini etc.) have a
+            poor antenna match: at full power the router never answers them and
+            the log shows disconnect reason 2 (AUTH_EXPIRE). 34 (= 8.5 dBm)
+            fixes it; sdkconfig.defaults.esp32c3 sets that for C3 builds.
+
     config ATV_TV_IP
         string "Android TV / Chromecast IP address"
         default "192.168.0.104"
