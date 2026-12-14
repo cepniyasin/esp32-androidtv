@@ -1,3 +1,10 @@
+# [0.6.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.5.2...v0.6.0) (2026-12-14)
+
+
+### Features
+
+* add PlatformIO target for ESP32-C3-MINI-1 4MB ([#15](https://github.com/cepniyasin/esp32-androidtv/issues/15)) ([7b50d1e](https://github.com/cepniyasin/esp32-androidtv/commit/7b50d1ee7dd1e19a27613160a5334a46470f1dcc))
+
 ## [0.5.2](https://github.com/cepniyasin/esp32-androidtv/compare/v0.5.1...v0.5.2) (2026-12-04)
 
 
