@@ -153,6 +153,7 @@ remote could send them).
 | `/api/pair` | POST | `{"code":"A1B2C3"}` → `{"ok":bool}` (only valid in `wait_code` state) |
 | `/api/key` | POST | `{"key":"DPAD_UP","direction":"SHORT"}` — any name from the `RemoteKeyCode` enum, `KEYCODE_` prefix optional; direction `SHORT` (default) / `START_LONG` / `END_LONG`. `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE` reroute to the Samsung TV fallback when the Chromecast can't handle them (see [Volume control](#volume-control)) |
 | `/api/app` | POST | `{"link":"netflix://home"}` — app deep link |
+| `/api/repair` | POST | `{}` with `Content-Type: application/json` → `{"ok":true}`, then reboots into pairing (TV shows a new code). Keeps shortcuts and the Samsung token. Also in the UI: logs panel → **Re-pair with TV** |
 
 `state` values: `boot`, `pairing`, `wait_code`, `pair_failed`, `paired`
 (control channel down/reconnecting), `connected`.
@@ -264,6 +265,17 @@ With three or more apps, consider `#apps { grid-template-columns: repeat(3, 1fr)
 **3. Reflash** (`pio run -e <env> -t upload`) and refresh the page — the UI is
 embedded in the firmware. Links longer than 127 characters are rejected
 (`APP_LINK_MAX` in `main/app_state.h`).
+
+### Moving shortcuts to another board
+
+In the web UI, open **Edit shortcuts** → **Export to file** on the old board,
+then **Import from file** on the new one, check the list, and press **Save**.
+Nothing is written to the board until Save. The file is the same JSON as
+`GET /api/shortcuts` (plus each button's color), so on firmware older than
+this feature (no Export button) just open
+`http://androidtv-remote.local/api/shortcuts` and save the page as a `.json`
+file instead. Colors aren't on the device, so files from that URL import
+with the default brand colors.
 
 ## Device quirks (learned the hard way)
 

@@ -10,11 +10,15 @@
 #include "esp_http_server.h"
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "logbuf.h"
 #include "mdns.h"
 #include "remote.h"
 #include "samsung_tv.h"
 #include "shortcuts.h"
+#include "store.h"
 #include "version.h"
 
 static const char *TAG = "webserver";
@@ -136,6 +140,35 @@ static esp_err_t pair_post_handler(httpd_req_t *req)
         return httpd_resp_sendstr(req, "{\"ok\":true}");
     }
     return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"pairing failed - check the code\"}");
+}
+
+// POST /api/repair: forget the TV pairing and reboot into the pairing flow
+// (TV shows a new code). Only the paired flag is cleared; shortcuts and the
+// Samsung token stay. For when the TV stops trusting this board's cert
+// (control-channel TLS handshake reset, -0x0050).
+static esp_err_t repair_post_handler(httpd_req_t *req)
+{
+    // Require a JSON content type: browsers can't send that cross-origin
+    // without a CORS preflight this server never answers, so a random web
+    // page can't knock the remote offline with a background POST.
+    char ctype[40] = {0};
+    if (httpd_req_get_hdr_value_str(req, "Content-Type", ctype, sizeof(ctype)) != ESP_OK ||
+        strncmp(ctype, "application/json", strlen("application/json")) != 0) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Content-Type must be application/json");
+        return ESP_FAIL;
+    }
+    esp_err_t err = store_set_paired(false);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "re-pair: clearing paired flag failed: %s", esp_err_to_name(err));
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "could not clear pairing");
+        return ESP_FAIL;
+    }
+    ESP_LOGW(TAG, "re-pair requested: paired flag cleared, restarting");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, "{\"ok\":true}");
+    vTaskDelay(pdMS_TO_TICKS(500));  // let the response leave before the reboot
+    esp_restart();
+    return ESP_OK;
 }
 
 // Pulls the quoted value of a JSON string field out of body without a
@@ -487,6 +520,9 @@ esp_err_t webserver_start(void)
     static const httpd_uri_t shortcuts_post_uri = {
         .uri = "/api/shortcuts", .method = HTTP_POST, .handler = shortcuts_post_handler
     };
+    static const httpd_uri_t repair_uri = {
+        .uri = "/api/repair", .method = HTTP_POST, .handler = repair_post_handler
+    };
     static const httpd_uri_t logs_uri = {
         .uri = "/api/logs", .method = HTTP_GET, .handler = logs_get_handler
     };
@@ -514,6 +550,7 @@ esp_err_t webserver_start(void)
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &shortcuts_get_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &shortcuts_post_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &logs_uri));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &repair_uri));  // 13 of max_uri_handlers (14)
 
     ESP_LOGI(TAG, "Web UI at http://androidtv-remote.local/ (port 80)");
     return ESP_OK;

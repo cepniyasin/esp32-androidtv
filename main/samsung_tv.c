@@ -115,7 +115,10 @@ void samsung_tv_init(void)
         ESP_LOGE(TAG, "esp_websocket_client_start failed: %s", esp_err_to_name(err));
         return;
     }
-    ESP_LOGI(TAG, "Samsung TV: connecting to %s", s_uri);
+    // Never log s_uri: it carries the auth token, and logs are served to the
+    // whole LAN at /api/logs.
+    ESP_LOGI(TAG, "Samsung TV: connecting to wss://%s:8002 (%s)", CONFIG_ATV_SAMSUNG_TV_IP,
+             token[0] ? "with saved token" : "no token yet, approve the prompt on the TV");
 }
 
 bool samsung_tv_send_key(const char *key_name)
