@@ -1,0 +1,2 @@
+# Small C3 boards fail WiFi auth at full TX power (see ATV_WIFI_MAX_TX_POWER).
+CONFIG_ATV_WIFI_MAX_TX_POWER=34
