@@ -1,3 +1,10 @@
+# [0.7.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+
+### Features
+
+* export/import shortcuts, re-pair action, stop logging Samsung TV token ([#20](https://github.com/cepniyasin/esp32-androidtv/issues/20)) ([87586ce](https://github.com/cepniyasin/esp32-androidtv/commit/87586cee8480823ab31374337299f9f3b554ff6d))
+
 # [0.6.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.5.2...v0.6.0) (2026-12-14)
 
 
