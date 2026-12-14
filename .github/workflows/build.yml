@@ -1,0 +1,43 @@
+name: Build
+
+# Catches broken firmware builds and failing host tests before merge.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/test_host.sh
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'main/idf_component.yml') }}
+          restore-keys: pio-${{ runner.os }}-
+      - run: pip install platformio
+      # certs/ is gitignored (the real cert is the one the TV trusts), but the
+      # firmware embeds it, so CI builds against a throwaway one. The boot-time
+      # pairing selftest would fail with it; that's a runtime check, not a
+      # build one, and CI artifacts are never flashed.
+      - run: ./tools/gen_cert.sh
+      - run: pio run

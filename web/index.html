@@ -203,8 +203,12 @@
      with square corners poking past the circle, not a pie slice. Clipping
      just the highlight to a trapezoid tapering toward the center matches
      the button's apparent shape without shrinking the tap target. */
+  /* border-radius: inherit so the overlay follows the button's own shape —
+     without it the round OK button's press/sending tint painted as a
+     square (the ::after isn't clipped by the button's border-radius). */
   #dpad button::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
+    border-radius: inherit;
   }
   #dpad button:active::after { background: rgba(255,255,255,0.16); }
   #d-up::after    { clip-path: polygon(15% 0%, 85% 0%, 65% 100%, 35% 100%); }
