@@ -166,7 +166,12 @@
   }
   #logpanel.visible { display: flex; }
   #logheader { display: flex; align-items: center; justify-content: space-between; }
-  #logheader span { font-size: 0.9rem; color: #9aa0a6; }
+  #logheader span { font-size: 0.9rem; color: #9aa0a6; flex: 1; }
+  #logheader { gap: 10px; }
+  #repairbtn {
+    height: 34px; padding: 0 14px; border-radius: 17px;
+    background: #232a33; color: #f28b82; font-size: 0.8rem; font-weight: 600;
+  }
   #logclose {
     width: 34px; height: 34px; border-radius: 50%;
     background: #232a33; color: #e8eaed;
@@ -358,6 +363,7 @@
   <div id="logpanel">
     <div id="logheader">
       <span>Firmware logs</span>
+      <button id="repairbtn">Re-pair with TV</button>
       <button id="logclose" aria-label="Close logs">✕</button>
     </div>
     <pre id="logtext"></pre>
@@ -821,6 +827,27 @@ logCloseBtn.onclick = () => {
   logsOpen = false;
   logPanel.classList.remove('visible');
   clearTimeout(logPollTimer);
+};
+
+// Re-pair: for when the TV no longer accepts this remote (log shows the
+// control-channel handshake failing). The board forgets the pairing and
+// restarts; the pairing card then appears here once the TV shows a code.
+const repairBtn = document.getElementById('repairbtn');
+bindPress(repairBtn);
+repairBtn.onclick = async () => {
+  if (!confirm('Re-pair with the TV?\n\nThe remote restarts and the TV shows a new code to enter here. Your shortcuts are kept.')) return;
+  try {
+    const r = await fetch('/api/repair', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: '{}',
+    });
+    if (!r.ok) throw new Error();
+  } catch (e) {
+    logText.textContent += '\n[re-pair request failed]\n';
+    return;
+  }
+  logCloseBtn.onclick();  // the pairing card shows on the main screen
 };
 
 // App shortcut editor: edits a working copy of the list (add/remove/reorder

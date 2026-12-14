@@ -153,6 +153,7 @@ remote could send them).
 | `/api/pair` | POST | `{"code":"A1B2C3"}` → `{"ok":bool}` (only valid in `wait_code` state) |
 | `/api/key` | POST | `{"key":"DPAD_UP","direction":"SHORT"}` — any name from the `RemoteKeyCode` enum, `KEYCODE_` prefix optional; direction `SHORT` (default) / `START_LONG` / `END_LONG`. `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE` reroute to the Samsung TV fallback when the Chromecast can't handle them (see [Volume control](#volume-control)) |
 | `/api/app` | POST | `{"link":"netflix://home"}` — app deep link |
+| `/api/repair` | POST | `{}` with `Content-Type: application/json` → `{"ok":true}`, then reboots into pairing (TV shows a new code). Keeps shortcuts and the Samsung token. Also in the UI: logs panel → **Re-pair with TV** |
 
 `state` values: `boot`, `pairing`, `wait_code`, `pair_failed`, `paired`
 (control channel down/reconnecting), `connected`.
