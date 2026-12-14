@@ -265,6 +265,17 @@ With three or more apps, consider `#apps { grid-template-columns: repeat(3, 1fr)
 embedded in the firmware. Links longer than 127 characters are rejected
 (`APP_LINK_MAX` in `main/app_state.h`).
 
+### Moving shortcuts to another board
+
+In the web UI, open **Edit shortcuts** → **Export to file** on the old board,
+then **Import from file** on the new one, check the list, and press **Save**.
+Nothing is written to the board until Save. The file is the same JSON as
+`GET /api/shortcuts` (plus each button's color), so on firmware older than
+this feature (no Export button) just open
+`http://androidtv-remote.local/api/shortcuts` and save the page as a `.json`
+file instead. Colors aren't on the device, so files from that URL import
+with the default brand colors.
+
 ## Device quirks (learned the hard way)
 
 - **Volume/mute can't work over the Android TV Remote protocol, period.**

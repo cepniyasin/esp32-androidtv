@@ -309,10 +309,15 @@
     background: #232a33; color: #cdd3da; height: 46px; font-weight: 600;
   }
   #editadd:disabled { opacity: 0.4; pointer-events: none; }
+  #edittransfer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #edittransfer button {
+    background: #232a33; color: #cdd3da; height: 46px; font-weight: 600;
+  }
   #editsave {
     background: #8ab4f8; color: #10151b; height: 46px; font-weight: 600;
   }
   #editmsg { font-size: 0.8rem; min-height: 1.1em; color: #f28b82; text-align: center; }
+  #editmsg.ok { color: #81c995; }
 
   /* pairing */
   #pair {
@@ -365,6 +370,11 @@
     </div>
     <div id="editlist"></div>
     <button id="editadd">+ Add shortcut</button>
+    <div id="edittransfer">
+      <button id="editexport">Export to file</button>
+      <button id="editimport">Import from file</button>
+    </div>
+    <input type="file" id="importfile" accept=".json,application/json" hidden>
     <p id="editmsg"></p>
     <button id="editsave">Save</button>
   </div>
@@ -824,7 +834,16 @@ const editAdd = document.getElementById('editadd');
 const editSave = document.getElementById('editsave');
 const editApps = document.getElementById('editapps');
 const editClose = document.getElementById('editclose');
+const editExport = document.getElementById('editexport');
+const editImport = document.getElementById('editimport');
+const importFile = document.getElementById('importfile');
 let draft = [];
+
+function setEditMsg(text, ok = false) {
+  editMsg.textContent = text;
+  editMsg.classList.toggle('ok', ok);
+  if (text) editMsg.scrollIntoView({block: 'nearest'});  // below the fold on long lists
+}
 
 function renderEditor() {
   editList.innerHTML = '';
@@ -891,6 +910,8 @@ bindPress(editApps);
 bindPress(editAdd);
 bindPress(editSave);
 bindPress(editClose);
+bindPress(editExport);
+bindPress(editImport);
 
 editApps.onclick = () => {
   // Deep-copy the live list so cancel (close) discards edits. Colors aren't
@@ -898,7 +919,7 @@ editApps.onclick = () => {
   // color from the local map (falling back to a brand guess) here.
   const colors = loadColorMap();
   draft = shortcuts.map(s => ({label: s.label, app_id: s.app_id, color: colorFor(s, colors)}));
-  editMsg.textContent = '';
+  setEditMsg('');
   renderEditor();
   editPanel.classList.add('visible');
 };
@@ -911,10 +932,10 @@ editAdd.onclick = () => {
 editSave.onclick = async () => {
   const items = draft.map(s => ({label: s.label.trim(), app_id: s.app_id.trim()}));
   if (items.some(s => !s.label || !s.app_id)) {
-    editMsg.textContent = 'every shortcut needs a label and a link';
+    setEditMsg('every shortcut needs a label and a link');
     return;
   }
-  editMsg.textContent = 'saving…';
+  setEditMsg('saving…');
   try {
     const r = await fetch('/api/shortcuts', {
       method: 'POST',
@@ -922,11 +943,11 @@ editSave.onclick = async () => {
       body: JSON.stringify({items}),
     });
     if (!r.ok) {
-      editMsg.textContent = 'save failed — check labels and links';
+      setEditMsg('save failed — check labels and links');
       return;
     }
   } catch (e) {
-    editMsg.textContent = 'request failed';
+    setEditMsg('request failed');
     return;
   }
   // Rebuild the color map from scratch (keyed by the now-current app_ids)
@@ -937,6 +958,66 @@ editSave.onclick = async () => {
   shortcuts = items;
   renderApps();
   editPanel.classList.remove('visible');
+};
+
+// Export / import: move a shortcut list between boards (e.g. old remote ->
+// new one) as a JSON file in the same {"items":[{label, app_id}]} shape as
+// GET /api/shortcuts, so a file saved straight from that URL on an older
+// firmware imports too. "color" is an optional extra (browser-side only).
+editExport.onclick = () => {
+  const items = draft.map(s => {
+    const out = {label: s.label.trim(), app_id: s.app_id.trim()};
+    if (s.color) out.color = s.color;
+    return out;
+  });
+  const blob = new Blob([JSON.stringify({items}, null, 2) + '\n'], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tv-remote-shortcuts.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setEditMsg(`exported ${items.length} shortcut${items.length === 1 ? '' : 's'}`, true);
+};
+
+// The file is untrusted input: check shape and limits here for a clear
+// message (the firmware re-validates on Save anyway).
+function parseShortcutsFile(data) {
+  const list = Array.isArray(data) ? data : (data && data.items);
+  if (!Array.isArray(list)) throw new Error('no shortcut list in file');
+  if (list.length > SHORTCUTS_MAX) throw new Error(`more than ${SHORTCUTS_MAX} shortcuts`);
+  return list.map((s, i) => {
+    const label = s && typeof s.label === 'string' ? s.label.trim() : '';
+    const app_id = s && typeof s.app_id === 'string' ? s.app_id.trim() : '';
+    if (!label || !app_id) throw new Error(`shortcut ${i + 1} needs a label and a link`);
+    if (label.length > LABEL_MAX || app_id.length > APPID_MAX) {
+      throw new Error(`shortcut ${i + 1} is too long`);
+    }
+    const color = typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : '';
+    return {label, app_id, color};
+  });
+}
+
+editImport.onclick = () => {
+  importFile.value = '';  // picking the same file twice must still fire change
+  importFile.click();
+};
+importFile.onchange = async () => {
+  const file = importFile.files[0];
+  if (!file) return;
+  if (file.size > 16384) {
+    setEditMsg('import failed: file too large for a shortcut list');
+    return;
+  }
+  try {
+    draft = parseShortcutsFile(JSON.parse(await file.text()));
+  } catch (e) {
+    setEditMsg(`import failed: ${e instanceof SyntaxError ? 'not a JSON file' : e.message}`);
+    return;
+  }
+  renderEditor();
+  setEditMsg(`imported ${draft.length} shortcut${draft.length === 1 ? '' : 's'} — review, then Save`, true);
 };
 
 loadShortcuts();
