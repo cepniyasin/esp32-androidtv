@@ -10,8 +10,15 @@ install, no soldering.
 **Features**
 
 - One-time pairing with the TV's on-screen code, done entirely from the web UI
-- D-pad, OK, back, home, play/pause, power; press-and-hold auto-repeat
-- Netflix / YouTube launch buttons (app deep links)
+- D-pad, OK, back, home, play/pause; press-and-hold auto-repeat on the d-pad
+- Hold-to-confirm power button (a stray tap won't switch the TV off) that
+  shows whether the TV is on or off
+- Up to 10 app shortcut buttons (deep links), editable in the UI with
+  per-button colors, export/import between boards
+- Live link status, dimmed controls while reconnecting, and a toast when a
+  press doesn't reach the TV
+- Keyboard control on desktop (arrows, Enter, Backspace/Esc, H, Space)
+- Built-in firmware log viewer and a one-tap **Re-pair with TV**
 - Volume/mute — via a **Samsung TV** fallback when paired with one (see
   [Volume control](#volume-control) below); the Android TV Remote protocol
   itself has no volume support on Chromecast with Google TV
@@ -24,10 +31,37 @@ install, no soldering.
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/screenshots/remote.webp" width="30%" alt="Remote UI">
-  <img src="docs/screenshots/logs.webp" width="30%" alt="Log viewer">
-</p>
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/remote.webp" width="200" alt="Remote: status pill, d-pad, navigation row, volume rocker and app shortcuts"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/pairing.webp" width="200" alt="Pairing screen with the 6-character code entered"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/shortcuts.webp" width="200" alt="App shortcut editor with label, deep link and color per button"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/logs.webp" width="200" alt="Firmware log viewer with the Re-pair with TV button"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Remote</b></sub></td>
+    <td align="center"><sub><b>Pairing</b></sub></td>
+    <td align="center"><sub><b>Shortcut editor</b></sub></td>
+    <td align="center"><sub><b>Firmware logs</b></sub></td>
+  </tr>
+</table>
+
+### Using the remote
+
+- **Status pill** (top left): green *Connected*, amber while pairing or
+  reconnecting, red when the ESP32 itself can't be reached. While the link is
+  down the controls dim, but presses are still queued and sent on reconnect.
+- **Power** (top right): **hold** until the ring fills — a quick tap only
+  shows a hint. Green = TV on, red = off, amber = unknown / waiting for the
+  TV to report back.
+- **D-pad**: tap for one step, hold to auto-repeat.
+- **Volume rocker**: greyed out unless a volume path exists (see
+  [Volume control](#volume-control)).
+- **App shortcuts**: tap to launch; **Edit shortcuts** below them to add,
+  reorder, recolor, export or import.
+- **Terminal icon**: firmware logs, plus **Re-pair with TV**.
+- **Keyboard** (desktop): arrow keys, **Enter** = OK, **Backspace**/**Esc** =
+  Back, **H** = Home, **Space** = Play/Pause.
 
 ---
 
@@ -52,7 +86,8 @@ pio run -e <env> -t upload
 
 # 4. Pair: open the web UI from any device on the same WiFi
 #    http://androidtv-remote.local/  (or the IP printed on serial)
-#    The TV shows a 6-character code -> type it into the page -> done.
+#    The page switches to "Pair with your TV"; type the 6-character code
+#    the TV shows -> Pair -> done.
 ```
 
 `<env>` is one of the environments in `platformio.ini`:
@@ -149,10 +184,13 @@ remote could send them).
 | Endpoint | Method | Body / Response |
 |----------|--------|-----------------|
 | `/` | GET | the remote UI |
-| `/api/status` | GET | `{"paired":bool,"connected":bool,"state":str,"volume":{level,max,muted},"samsung":{connected:bool},"version":str}` |
+| `/api/status` | GET | `{"paired":bool,"connected":bool,"state":str,"power":str,"volume":{level,max,muted},"samsung":{connected:bool},"version":str}` — `power` is `on` / `off` / `unknown` |
 | `/api/pair` | POST | `{"code":"A1B2C3"}` → `{"ok":bool}` (only valid in `wait_code` state) |
 | `/api/key` | POST | `{"key":"DPAD_UP","direction":"SHORT"}` — any name from the `RemoteKeyCode` enum, `KEYCODE_` prefix optional; direction `SHORT` (default) / `START_LONG` / `END_LONG`. `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE` reroute to the Samsung TV fallback when the Chromecast can't handle them (see [Volume control](#volume-control)) |
 | `/api/app` | POST | `{"link":"netflix://home"}` — app deep link |
+| `/api/shortcuts` | GET | `{"items":[{"label":"Netflix","app_id":"netflix://home"},...]}` — the app shortcut buttons (defaults: Netflix, YouTube) |
+| `/api/shortcuts` | POST | same shape → `{"ok":true}`; max 10 items, label ≤ 31 chars, `app_id` ≤ 127 chars; saved to NVS |
+| `/api/logs` | GET | `?after=<n>` → `{"next":n,"dropped":bool,"text":str}` — new firmware log lines from the in-RAM ring buffer |
 | `/api/repair` | POST | `{}` with `Content-Type: application/json` → `{"ok":true}`, then reboots into pairing (TV shows a new code). Keeps shortcuts and the Samsung token. Also in the UI: logs panel → **Re-pair with TV** |
 
 `state` values: `boot`, `pairing`, `wait_code`, `pair_failed`, `paired`
@@ -167,9 +205,10 @@ main/               firmware sources (one .c/.h per subsystem)
   pairing.*         pairing state machine + secret computation
   remote.*          control channel: configure, keepalive, keys, app links
   samsung_tv.*      Samsung TV WebSocket volume fallback (optional)
+  shortcuts.*       app shortcut list: defaults, validation, NVS blob
   webserver.*       esp_http_server routes + mDNS
   app_state.*       shared status struct + command queues
-  store.*           NVS persistence (paired flag, Samsung pairing token)
+  store.*           NVS persistence (paired flag, Samsung token, shortcuts)
   logbuf.*          in-RAM ring buffer feeding the web log viewer
   version.h         FW_VERSION (auto-bumped by semantic-release)
   proto_gen/        GENERATED nanopb code — never edit by hand
@@ -216,14 +255,23 @@ since the last tag, decides whether a release is warranted (`fix:` → patch,
 `main/version.h` and `CHANGELOG.md`, and publishes a tag + GitHub Release.
 Nothing to run by hand — just write conventional commit messages.
 
-## Adding app shortcut buttons
+## App shortcut buttons
 
-The Netflix/YouTube buttons are just app **deep links** sent through
-`RemoteAppLinkLaunchRequest` — adding another app is a small edit to
-`web/index.html`.
+The colored buttons under the remote are app **deep links** sent through
+`RemoteAppLinkLaunchRequest`. They're configured from the web UI — no
+reflashing:
 
-**1. Find a link that works.** Test candidates live against your TV without
-touching the firmware:
+1. Tap **Edit shortcuts** under the buttons.
+2. **+ Add shortcut**, give it a label and a deep link. Use ↑ / ↓ to reorder,
+   ✕ to remove, and the swatch to pick a button color (well-known apps get
+   their brand color automatically).
+3. **Save** — the list is stored on the ESP32 (NVS), so every phone sees the
+   same buttons. Colors are a per-browser preference kept in
+   `localStorage`.
+
+Limits: 10 shortcuts, labels up to 31 characters, links up to 127.
+
+**Finding a link that works.** Test candidates live against your TV first:
 
 ```sh
 curl -X POST http://androidtv-remote.local/api/app \
@@ -245,26 +293,6 @@ Known-working examples (may vary by app version):
 Many apps accept their website URL as a deep link. If nothing happens on the
 TV, search "<app name> android tv deep link" — anything the app registers as
 an Android intent filter works.
-
-**2. Add the button** in the `#apps` grid in `web/index.html`:
-
-```html
-<button id="app-disney" data-link="https://www.disneyplus.com">Disney+</button>
-```
-
-The `data-link` attribute is all the wiring there is — every `[data-link]`
-button POSTs to `/api/app` automatically. Optionally add a brand color in the
-CSS next to the existing entries:
-
-```css
-#app-disney { background: #16213a; color: #6ab5f8; }
-```
-
-With three or more apps, consider `#apps { grid-template-columns: repeat(3, 1fr); }`.
-
-**3. Reflash** (`pio run -e <env> -t upload`) and refresh the page — the UI is
-embedded in the firmware. Links longer than 127 characters are rejected
-(`APP_LINK_MAX` in `main/app_state.h`).
 
 ### Moving shortcuts to another board
 
@@ -304,8 +332,8 @@ with the default brand colors.
 - **Upload fails with "No serial data received"** — the CH340 on DOIT boards
   can't handle high baud; `upload_speed = 115200` is already set, but check
   your cable (must be data-capable).
-- **Device bootloops after adding an HTTP route** — `max_uri_handlers` (12)
-  is full; raise it in `webserver.c`.
+- **Device bootloops after adding an HTTP route** — `max_uri_handlers` (14,
+  13 in use) is full; raise it in `webserver.c`.
 - **Web page unreachable but serial says connected** — check that your
   browser device and the ESP32 are on the *same* SSID; guest networks often
   isolate clients from other networks (this cost us an evening).
@@ -317,11 +345,13 @@ with the default brand colors.
   old answer for a minute after you switch boards; toggle WiFi to refresh.
 - **TV shows no pairing code** — make sure the Chromecast is awake, and that
   `ATV_TV_IP` (menuconfig) matches its current IP; a DHCP change moves it.
-- **Re-pairing needed** (TV factory reset, etc.): on the TV, remove old
-  paired devices under Settings → Remotes & Accessories if present; then
-  erase the ESP32's paired flag with `pio run -e <env> -t erase` + reflash (NVS is
-  wiped), or clear just NVS. Keep `certs/` — regenerate only if you also
-  intend to re-pair.
+- **Re-pairing needed** (TV factory reset, status stuck reconnecting, etc.):
+  open the logs (terminal icon) → **Re-pair with TV**. The ESP32 forgets the
+  pairing, restarts, and the pairing screen appears once the TV shows a new
+  code; shortcuts and the Samsung token are kept. If the TV still lists an
+  old entry, remove it under Settings → Remotes & Accessories. Last resort:
+  `pio run -e <env> -t erase` + reflash (wipes all NVS). Keep `certs/` —
+  regenerate only if you also intend to re-pair.
 - **First build on Arch/Python 3.14** — the espressif32 builder pins
   `pydantic<2.12`, which can't build on 3.14. Install
   `idf-component-manager`, `esp-idf-kconfig`, and `pydantic>=2.12` into
