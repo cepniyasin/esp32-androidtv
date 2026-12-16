@@ -170,3 +170,33 @@ for (const dev of DEVICES) {
     }
   });
 }
+
+// The full-screen panels (shortcut editor, log viewer) have their own top
+// padding; #23 fixed only the remote and left them in the status-bar band.
+for (const dev of DEVICES) {
+  for (const [opener, header] of [['#editapps', '#editheader'], ['#logsbtn', '#logheader']]) {
+    test(`${dev.name}: ${header} clears the status bar band`, async () => {
+      mock.state = 'connected';
+      mock.shortcuts = TEN_SHORTCUTS;
+      const { ctx, page } = await open(dev);
+      try {
+        await page.click(opener);
+        const minTop = minTopFor(dev);
+        const sel = `${header} span, ${header} button`;
+        const check = async when => {
+          const rects = await visibleRects(page, sel);
+          assert.ok(rects.length > 0, `${header} not visible`);
+          for (const r of rects) {
+            assert.ok(r.top >= minTop, `${when}: ${r.id} starts at y=${r.top.toFixed(1)} (needs >= ${minTop})`);
+          }
+        };
+        await check('opened');
+        // the editor scrolls with a sticky header; it must stay clear too
+        await page.evaluate(() => document.querySelector('#editpanel').scrollTo(0, 99999));
+        await check('scrolled');
+      } finally {
+        await ctx.close();
+      }
+    });
+  }
+}
