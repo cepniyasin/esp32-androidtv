@@ -32,9 +32,15 @@
     min-height: 100vh; min-height: 100dvh;
     display: flex; justify-content: center;
     padding: 0 16px max(env(safe-area-inset-bottom), 16px);
-    /* header sat right under the notch/status-bar with no breathing
-       room; push it down with extra top padding on top of the inset. */
-    padding-top: calc(max(env(safe-area-inset-top), 12px) + 0.75rem);
+    /* Clear the status bar AND the band below it: as a home-screen app
+       (black-translucent status bar) iOS fades/dims content to about 32pt
+       below the safe-area inset, so a header placed just under the inset
+       looks washed out and cut off. With an inset, start 40px past it; in
+       a browser tab (inset 0, nothing to clear) 16px is enough. The min()
+       term is 24px whenever the inset is non-zero and 0 when it isn't.
+       test/web/layout.test.cjs guards this (TOP_CLEARANCE) — don't shrink
+       it without checking on an iPhone home-screen install. */
+    padding-top: calc(16px + env(safe-area-inset-top) + min(24px, env(safe-area-inset-top) * 100));
   }
   #remote {
     width: 100%; max-width: 360px;
@@ -47,7 +53,7 @@
      to the bottom edge, they're centered in the space left over between
      the header and the bottom inset (see PR review on #4). */
   #controls {
-    display: flex; flex-direction: column; gap: clamp(12px, 2.2dvh, 20px);
+    display: flex; flex-direction: column; gap: clamp(10px, 1.8dvh, 18px);
     margin: auto 0;
     transition: opacity 0.25s, filter 0.25s;
   }
@@ -87,12 +93,11 @@
   button.sending::after { background: rgba(255,255,255,0.22); }
   button.sendfailed::after { background: rgba(217,48,37,0.55); }
 
-  /* top bar: pinned to the top so link/power state stays visible even if
-     the page ever grows tall enough to scroll */
+  /* top bar: deliberately NOT sticky — pinned at top:0 it would slide up
+     under the status bar (and iOS's dimmed band) as soon as the page
+     scrolls, e.g. with many shortcuts on a small phone. */
   #topbar {
     display: flex; align-items: center; justify-content: space-between;
-    position: sticky; top: 0; z-index: 10;
-    background: #15191f;
   }
   #statusdot {
     width: 8px; height: 8px; border-radius: 50%;
@@ -203,7 +208,7 @@
   /* d-pad */
   #dpad {
     position: relative;
-    width: clamp(190px, min(70vw, 34dvh), 260px); aspect-ratio: 1;
+    width: clamp(180px, min(70vw, 30dvh), 260px); aspect-ratio: 1;
     margin: 0 auto; border-radius: 50%; background: #1b2129;
     box-shadow: inset 0 2px 10px rgba(0,0,0,0.5), 0 4px 16px rgba(0,0,0,0.35);
     overflow: hidden;
@@ -255,7 +260,7 @@
   /* rows */
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .row button {
-    height: clamp(48px, 7.5dvh, 58px); color: #bdc1c6;
+    height: clamp(46px, 6.6dvh, 56px); color: #bdc1c6;
     display: flex; align-items: center; justify-content: center;
   }
 
@@ -269,7 +274,7 @@
   #apps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
   #apps:empty { display: none; }  /* removing all shortcuts hides the row */
   #apps button {
-    height: clamp(44px, 6.6dvh, 52px); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em;
+    height: clamp(44px, 6dvh, 52px); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em;
     /* --btncolor/--btntext are set inline per-button by renderApps() below
        (guessed brand color or a user pick from the editor); the var()
        fallback is the original flat styling for buttons with no color. */
@@ -280,9 +285,11 @@
      rule above (which would otherwise flatten a colored button to grey on
      press) — darken the button's own color instead of replacing it. */
   #apps button:active, #apps button.pressed { filter: brightness(0.82); }
+  /* "Edit shortcuts" and the version share one line to save height */
+  #appsfoot { display: flex; align-items: baseline; justify-content: center; }
   #editapps {
-    align-self: center; background: none; color: #6b7480;
-    font-size: 0.72rem; letter-spacing: 0.03em; padding: 4px 10px;
+    background: none; color: #6b7480;
+    font-size: 0.72rem; letter-spacing: 0.03em; padding: 4px 5px 4px 10px;
   }
   #editapps:active, #editapps.pressed { background: none; color: #9aa0a6; transform: none; }
 
@@ -506,10 +513,12 @@
 
     <div id="appsblock">
       <div id="apps"></div>
-      <button id="editapps">Edit shortcuts</button>
     </div>
 
-    <div id="footer">v<span id="fwversion">…</span></div>
+    <div id="appsfoot">
+      <button id="editapps">Edit shortcuts</button>
+      <span id="footer">· v<span id="fwversion">…</span></span>
+    </div>
   </div>
 </div>
 <div id="toast" aria-live="polite"></div>

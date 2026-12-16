@@ -1,0 +1,11 @@
+{
+  "name": "esp32-androidtv-web-tests",
+  "private": true,
+  "description": "Layout tests for web/index.html in headless Chromium (see layout.test.cjs)",
+  "scripts": {
+    "test": "node --test layout.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

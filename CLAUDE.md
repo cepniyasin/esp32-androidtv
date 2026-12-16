@@ -60,6 +60,7 @@ Since volume can't be controlled via the Android TV Remote protocol on this hard
 
 - Only the TV-session FreeRTOS task writes to the TLS socket. HTTP handlers post commands to its queue (PLAN.md §4.5).
 - No TLS/auth on the port-80 web UI — trusted-LAN only, by design.
+- **Web UI top spacing is load-bearing:** as an iPhone home-screen app, iOS dims a band ~32pt below the status-bar inset; the header must start ≥ inset + 36px, and must not be `sticky`/`fixed` at `top:0`. Confirmed on a real iPhone (header looked cut off after the top padding was reduced). `./tools/test_web.sh` (CI job `web-ui`) guards this and the one-screen fit — run it after any layout change.
 - `RemoteVoicePayload.samples` and `RemoteError.message` are nanopb callbacks (unused; voice is out of scope on ESP32).
 - Before implementing the pairing secret in C, build the Python hash oracle (PLAN.md §5) and unit-test against it.
 - **Commit/PR messages must be Conventional Commits** (`feat:`, `fix:`, `chore:`, etc.) — CI enforces the PR title, and `main/version.h`/`CHANGELOG.md`/GitHub Releases are now generated from it by semantic-release (`.releaserc.json`, `.github/workflows/release.yml`). Don't hand-edit `FW_VERSION` or `CHANGELOG.md` — they're overwritten by the release workflow on the next push to `main`.
