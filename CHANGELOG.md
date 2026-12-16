@@ -1,3 +1,10 @@
+## [0.8.2](https://github.com/cepniyasin/esp32-androidtv/compare/v0.8.1...v0.8.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** keep the shortcut editor and log panel clear of the iPhone status bar ([#24](https://github.com/cepniyasin/esp32-androidtv/issues/24)) ([25b08b1](https://github.com/cepniyasin/esp32-androidtv/commit/25b08b106d22a85d8fb7e6a7d7fb8f585ad91735)), closes [#23](https://github.com/cepniyasin/esp32-androidtv/issues/23)
+
 ## [0.8.1](https://github.com/cepniyasin/esp32-androidtv/compare/v0.8.0...v0.8.1) (2026-12-16)
 
 
