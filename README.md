@@ -312,6 +312,16 @@ with the default brand colors.
 
 ## Device quirks (learned the hard way)
 
+- **Only one board per TV.** Pairing a second board (verified with a WROOM
+  and a C3 on one Chromecast with Google TV, 2026-12-14) makes the TV drop
+  the first one: its control channel then fails every TLS handshake with
+  `-0x0050` (connection reset), and because it still thinks it's paired it
+  never asks for a new code. Re-pairing the first board knocks out the
+  second in turn. Both boards had their own keypair; giving them different
+  `client_name`s in the pairing request did **not** help. Untested
+  suspects: both certs share `CN=esp32-androidtv`, and both send
+  `package_name = "atvremote"`. Use one board per TV; to switch boards, use
+  **Re-pair with TV** (logs panel) on the one you keep.
 - **Volume/mute can't work over the Android TV Remote protocol, period.**
   The Chromecast reports `volume_max: 0` and delegates volume to the TV over
   HDMI-CEC; the reference Python library can't change it either. See
@@ -348,6 +358,11 @@ with the default brand colors.
   off, or booted after, a board always gets the plain name. If both power up
   together (e.g. after a power cut), either one may win. Phones can cache the
   old answer for a minute after you switch boards; toggle WiFi to refresh.
+- **Remote says paired but never connects; log shows `handshake failed:
+  -0x0050`** — the TV no longer trusts this board's cert, usually because
+  another board paired with the same TV since (see
+  [Device quirks](#device-quirks-learned-the-hard-way)). Open the logs panel
+  → **Re-pair with TV**, then enter the new code.
 - **TV shows no pairing code** — make sure the Chromecast is awake, and that
   `ATV_TV_IP` (menuconfig) matches its current IP; a DHCP change moves it.
 - **Re-pairing needed** (TV factory reset, status stuck reconnecting, etc.):
