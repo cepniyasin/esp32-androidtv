@@ -227,6 +227,7 @@ pio run                       # build all envs
 pio run -e <env> -t upload    # flash
 pio run -e <env> -t monitor   # serial log, 115200 baud
 ./tools/test_host.sh          # host-side unit tests (framing vs. golden bytes)
+./tools/test_web.sh           # web UI layout tests (headless Chromium)
 ```
 
 - **Protos changed?** `pip install nanopb==0.4.9.1`, then `./tools/gen_proto.sh`
@@ -237,7 +238,11 @@ pio run -e <env> -t monitor   # serial log, 115200 baud
   client cert — rerun it if the cert is ever regenerated.
 - **Web UI changes** live in `web/index.html` and are embedded at build time —
   edit, `pio run -e <env> -t upload`, refresh the page (it's served `no-store`, so no
-  cache tricks needed).
+  cache tricks needed). Run `./tools/test_web.sh` first (one-time setup:
+  `cd test/web && npm ci && npx playwright install chromium`): it loads the
+  page against a mock API on emulated phones, including iPhone home-screen
+  installs with their real status-bar insets, and fails if the header slides
+  under the status bar or the remote stops fitting on one screen.
 - `CLAUDE.md` records protocol ground truth and hard-won device quirks — read
   it before touching pairing, keepalive, or key-direction logic.
 
