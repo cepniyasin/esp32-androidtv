@@ -1,3 +1,10 @@
+# [0.8.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.7.0...v0.8.0) (2026-12-16)
+
+
+### Features
+
+* **web:** UX pass on the remote UI ([#22](https://github.com/cepniyasin/esp32-androidtv/issues/22)) ([28796a8](https://github.com/cepniyasin/esp32-androidtv/commit/28796a82d02c40a1d2c3b0479b401e26447e3683))
+
 # [0.7.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.6.0...v0.7.0) (2026-12-14)
 
 
