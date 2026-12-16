@@ -1,3 +1,10 @@
+## [0.8.1](https://github.com/cepniyasin/esp32-androidtv/compare/v0.8.0...v0.8.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** keep the header clear of the iPhone status bar ([#23](https://github.com/cepniyasin/esp32-androidtv/issues/23)) ([b66ebba](https://github.com/cepniyasin/esp32-androidtv/commit/b66ebbab93302505b89a315679f910df2eb89a94))
+
 # [0.8.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.7.0...v0.8.0) (2026-12-16)
 
 
