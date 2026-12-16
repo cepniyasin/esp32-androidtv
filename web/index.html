@@ -34,11 +34,11 @@
     padding: 0 16px max(env(safe-area-inset-bottom), 16px);
     /* header sat right under the notch/status-bar with no breathing
        room; push it down with extra top padding on top of the inset. */
-    padding-top: calc(max(env(safe-area-inset-top), 24px) + 2.5rem);
+    padding-top: calc(max(env(safe-area-inset-top), 12px) + 0.75rem);
   }
   #remote {
-    width: 100%; max-width: 340px;
-    display: flex; flex-direction: column; gap: 18px;
+    width: 100%; max-width: 360px;
+    display: flex; flex-direction: column; gap: 14px;
   }
   /* The header keeps a little breathing room from the top of the screen
      (via body's own padding above); the d-pad/rows/apps/footer are the
@@ -47,9 +47,15 @@
      to the bottom edge, they're centered in the space left over between
      the header and the bottom inset (see PR review on #4). */
   #controls {
-    display: flex; flex-direction: column; gap: 18px;
+    display: flex; flex-direction: column; gap: clamp(12px, 2.2dvh, 20px);
     margin: auto 0;
+    transition: opacity 0.25s, filter 0.25s;
   }
+  /* Link down: controls stay usable (commands requeue across reconnects)
+     but read as "not live right now". */
+  #controls.offline { opacity: 0.45; filter: saturate(0.4); }
+  /* While pairing, the remote can't do anything yet: show only the card. */
+  body.pairing #controls { display: none; }
   button {
     font: inherit; color: inherit; border: none; cursor: pointer;
     background: #232a33; border-radius: 14px;
@@ -89,12 +95,20 @@
     background: #15191f;
   }
   #statusdot {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: #f28b82; display: inline-block; margin-right: 8px;
-    transition: background 0.3s;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: currentColor; display: inline-block; margin-right: 8px;
   }
-  #statusdot.on { background: #81c995; }
-  #statusline { font-size: 0.8rem; color: #9aa0a6; display: flex; align-items: center; }
+  #statusline {
+    font-size: 0.82rem; font-weight: 600; letter-spacing: 0.01em;
+    display: inline-flex; align-items: center;
+    height: 32px; padding: 0 12px 0 11px; border-radius: 16px;
+    color: #f2a600; background: rgba(242,166,0,0.12);
+    transition: color 0.3s, background 0.3s;
+  }
+  #statusline.ok  { color: #81c995; background: rgba(129,201,149,0.12); }
+  #statusline.bad { color: #f28b82; background: rgba(242,139,130,0.12); }
+  #statusline:not(.ok) #statusdot { animation: power-pending-pulse 1.2s ease-in-out infinite; }
+  #statustext::first-letter { text-transform: uppercase; }
   #power {
     position: relative;
     width: 52px; height: 52px; border-radius: 50%;
@@ -160,13 +174,13 @@
   #logpanel {
     display: none; flex-direction: column; gap: 10px;
     position: fixed; inset: 0; z-index: 50;
-    background: rgba(8,10,13,0.97);
+    background: #0a0d11;
     padding: max(env(safe-area-inset-top), 12px) 16px
              max(env(safe-area-inset-bottom), 16px);
   }
   #logpanel.visible { display: flex; }
   #logheader { display: flex; align-items: center; justify-content: space-between; }
-  #logheader span { font-size: 0.9rem; color: #9aa0a6; flex: 1; }
+  #logheader span { font-size: 1.05rem; font-weight: 600; color: #e8eaed; flex: 1; }
   #logheader { gap: 10px; }
   #repairbtn {
     height: 34px; padding: 0 14px; border-radius: 17px;
@@ -182,13 +196,14 @@
     background: #10151b; border: 1px solid #232a33; border-radius: 10px;
     padding: 10px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.7rem; line-height: 1.4; color: #9aa0a6;
-    white-space: pre-wrap; word-break: break-all;
+    white-space: pre-wrap; overflow-wrap: anywhere;
     user-select: text; -webkit-user-select: text;
   }
 
   /* d-pad */
   #dpad {
-    position: relative; width: 240px; height: 240px;
+    position: relative;
+    width: clamp(190px, min(70vw, 34dvh), 260px); aspect-ratio: 1;
     margin: 0 auto; border-radius: 50%; background: #1b2129;
     box-shadow: inset 0 2px 10px rgba(0,0,0,0.5), 0 4px 16px rgba(0,0,0,0.35);
     overflow: hidden;
@@ -215,7 +230,7 @@
     content: ''; position: absolute; inset: 0; pointer-events: none;
     border-radius: inherit;
   }
-  #dpad button:active::after { background: rgba(255,255,255,0.16); }
+  #dpad button:active::after, #dpad button.pressed::after { background: rgba(255,255,255,0.16); }
   #d-up::after    { clip-path: polygon(15% 0%, 85% 0%, 65% 100%, 35% 100%); }
   #d-down::after  { clip-path: polygon(35% 0%, 65% 0%, 85% 100%, 15% 100%); }
   #d-left::after  { clip-path: polygon(0% 15%, 0% 85%, 100% 65%, 100% 35%); }
@@ -231,7 +246,7 @@
      OK button rendered as a square despite the border-radius below. */
   #dpad #d-ok {
     top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 96px; height: 96px; border-radius: 50%;
+    width: 40%; height: 40%; border-radius: 50%;
     background: #2c3540; font-weight: 600; letter-spacing: 0.06em;
     box-shadow: 0 2px 8px rgba(0,0,0,0.45);
   }
@@ -240,16 +255,21 @@
   /* rows */
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .row button {
-    height: 56px; color: #bdc1c6;
+    height: clamp(48px, 7.5dvh, 58px); color: #bdc1c6;
     display: flex; align-items: center; justify-content: center;
   }
+
+  .row.vol { gap: 2px; background: #1b2129; border-radius: 16px; padding: 3px; }
+  .row.vol button { background: transparent; border-radius: 13px; }
+  .row.vol button:active, .row.vol button.pressed { background: #2a323d; }
+  .row.vol button.nosupport { opacity: 0.35; }
 
   /* app shortcuts (row is data-driven; see loadShortcuts() below) */
   #appsblock { display: flex; flex-direction: column; gap: 10px; }
   #apps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
   #apps:empty { display: none; }  /* removing all shortcuts hides the row */
   #apps button {
-    height: 52px; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em;
+    height: clamp(44px, 6.6dvh, 52px); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em;
     /* --btncolor/--btntext are set inline per-button by renderApps() below
        (guessed brand color or a user pick from the editor); the var()
        fallback is the original flat styling for buttons with no color. */
@@ -270,14 +290,29 @@
   #editpanel {
     display: none; flex-direction: column; gap: 12px;
     position: fixed; inset: 0; z-index: 50;
-    background: rgba(8,10,13,0.97);
+    background: #0a0d11;
     padding: max(env(safe-area-inset-top), 12px) 16px
              max(env(safe-area-inset-bottom), 16px);
     overflow-y: auto; -webkit-overflow-scrolling: touch;
   }
   #editpanel.visible { display: flex; }
-  #editheader { display: flex; align-items: center; justify-content: space-between; }
-  #editheader span { font-size: 0.9rem; color: #9aa0a6; }
+  #editpanel > * { flex-shrink: 0; }
+  #editheader {
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: calc(-1 * max(env(safe-area-inset-top), 12px)); z-index: 1;
+    margin: calc(-1 * max(env(safe-area-inset-top), 12px)) -16px 0;
+    padding: max(env(safe-area-inset-top), 12px) 16px 10px;
+    background: #0a0d11;
+  }
+  #editheader span { font-size: 1.05rem; font-weight: 600; color: #e8eaed; }
+  #editsavebar {
+    position: sticky; bottom: calc(-1 * max(env(safe-area-inset-bottom), 16px));
+    margin: auto -16px calc(-1 * max(env(safe-area-inset-bottom), 16px));
+    padding: 10px 16px max(env(safe-area-inset-bottom), 16px);
+    background: #0a0d11; border-top: 1px solid #1b2129;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  #editadd { border: 1.5px dashed #333b45; background: transparent; }
   #editclose {
     width: 34px; height: 34px; border-radius: 50%;
     background: #232a33; color: #e8eaed;
@@ -304,8 +339,9 @@
     flex: 0 0 auto; width: 40px; padding: 3px;
   }
   .editrow .rowbtns { display: flex; flex-direction: column; gap: 6px; }
+  .editrow .rowbtns button:disabled { opacity: 0.3; }
   .editrow .rowbtns button {
-    width: 34px; height: 100%; min-height: 30px; border-radius: 8px;
+    width: 40px; flex: 1; min-height: 34px; border-radius: 8px;
     background: #232a33; color: #cdd3da; font-size: 0.9rem;
     display: flex; align-items: center; justify-content: center;
   }
@@ -316,7 +352,7 @@
   #editadd:disabled { opacity: 0.4; pointer-events: none; }
   #edittransfer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   #edittransfer button {
-    background: #232a33; color: #cdd3da; height: 46px; font-weight: 600;
+    background: none; color: #8ab4f8; height: 40px; font-weight: 600; font-size: 0.85rem;
   }
   #editsave {
     background: #8ab4f8; color: #10151b; height: 46px; font-weight: 600;
@@ -326,20 +362,51 @@
 
   /* pairing */
   #pair {
-    display: none; flex-direction: column; align-items: center; gap: 10px;
-    background: #1b2129; border-radius: 16px; padding: 18px;
+    display: none; flex-direction: column; align-items: center; gap: 14px;
+    background: #1b2129; border-radius: 20px; padding: 28px 20px 22px;
+    margin: auto 0; text-align: center;
   }
   #pair.visible { display: flex; }
-  #pair p { font-size: 0.9rem; color: #9aa0a6; }
+  #pair .tvicon {
+    width: 56px; height: 56px; border-radius: 16px; background: rgba(138,180,248,0.14);
+    color: #8ab4f8; display: flex; align-items: center; justify-content: center;
+  }
+  #pair .tvicon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #pair h1 { font-size: 1.25rem; font-weight: 650; }
+  #pair p { font-size: 0.9rem; color: #9aa0a6; line-height: 1.4; }
   #code {
     user-select: text; -webkit-user-select: text;  /* input stays editable */
-    font: inherit; font-size: 1.4rem; width: 9ch; text-align: center;
-    text-transform: uppercase; letter-spacing: 0.25ch;
+    font: 600 1.9rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+    width: 100%; max-width: 260px; text-align: center;
+    text-transform: uppercase; letter-spacing: 0.45ch; text-indent: 0.45ch;
     background: #10151b; color: #e8eaed;
-    border: 1px solid #333b45; border-radius: 10px; padding: 8px;
+    border: 1.5px solid #333b45; border-radius: 14px; padding: 16px 8px;
+    outline: none; transition: border-color 0.15s;
   }
-  #pair button { padding: 10px 26px; background: #8ab4f8; color: #10151b; font-weight: 600; }
+  #code:focus { border-color: #8ab4f8; }
+  #code::placeholder { color: #3a424c; }
+  #pair button {
+    width: 100%; max-width: 260px; height: 50px;
+    background: #8ab4f8; color: #10151b; font-weight: 650; font-size: 1rem;
+  }
+  #pair button:disabled { opacity: 0.4; }
   #pairmsg { font-size: 0.85rem; min-height: 1.1em; color: #9aa0a6; }
+  #pairmsg.err { color: #f28b82; }
+  #pairmsg.ok { color: #81c995; }
+
+  /* transient hint / error toast */
+  #toast {
+    position: fixed; left: 50%; bottom: calc(max(env(safe-area-inset-bottom), 16px) + 12px);
+    transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 60;
+    background: #e8eaed; color: #10151b; font-size: 0.85rem; font-weight: 600;
+    padding: 10px 16px; border-radius: 20px; white-space: nowrap;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 
   /* footer */
   #footer { text-align: center; font-size: 0.72rem; color: #444b54; }
@@ -348,7 +415,7 @@
 <body>
 <div id="remote">
   <div id="topbar">
-    <span id="statusline"><span id="statusdot"></span><span id="statustext">connecting…</span></span>
+    <span id="statusline" role="status"><span id="statusdot"></span><span id="statustext">connecting…</span></span>
     <span style="display:flex;align-items:center;">
       <button id="logsbtn" aria-label="Firmware logs">
         <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
@@ -381,14 +448,18 @@
       <button id="editimport">Import from file</button>
     </div>
     <input type="file" id="importfile" accept=".json,application/json" hidden>
-    <p id="editmsg"></p>
-    <button id="editsave">Save</button>
+    <div id="editsavebar">
+      <p id="editmsg"></p>
+      <button id="editsave">Save</button>
+    </div>
   </div>
 
   <div id="pair">
-    <p>Enter the code shown on the TV</p>
-    <input id="code" maxlength="6" autocomplete="off" spellcheck="false" placeholder="A1B2C3">
-    <button id="send">Pair</button>
+    <div class="tvicon"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 20.5h8"/></svg></div>
+    <h1>Pair with your TV</h1>
+    <p>Type the 6-character code<br>now showing on the TV screen.</p>
+    <input id="code" maxlength="6" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="A1B2C3" aria-label="Pairing code" enterkeyhint="go">
+    <button id="send" disabled>Pair</button>
     <p id="pairmsg"></p>
   </div>
 
@@ -421,7 +492,7 @@
       </button>
     </div>
 
-    <div class="row">
+    <div class="row vol">
       <button data-key="VOLUME_DOWN" data-hold data-vol aria-label="Volume down">
         <svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>
       </button>
@@ -441,14 +512,26 @@
     <div id="footer">v<span id="fwversion">…</span></div>
   </div>
 </div>
+<div id="toast" aria-live="polite"></div>
 
 <script>
 const statusText = document.getElementById('statustext');
-const statusDot = document.getElementById('statusdot');
 const powerBtn = document.getElementById('power');
 const pairEl = document.getElementById('pair');
 const msgEl = document.getElementById('pairmsg');
 const fwversion = document.getElementById('fwversion');
+const statusLine = document.getElementById('statusline');
+const controlsEl = document.getElementById('controls');
+const toastEl = document.getElementById('toast');
+let toastTimer;
+function toast(text, ms = 1800) {
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
+// Short tick on Android (iOS Safari has no vibrate; a no-op there).
+const buzz = (ms = 8) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 let pairing = false;
 let holding = false;
 // Set to a timestamp while the power icon is showing its post-press
@@ -501,6 +584,7 @@ function markSent(el, ok) {
   } else {
     el.classList.add('sendfailed');
     setTimeout(() => el.classList.remove('sendfailed'), SENDFAILED_HOLD_MS);
+    toast("TV didn't get that — retrying link");
   }
 }
 
@@ -537,11 +621,18 @@ async function poll() {
   if (pairing || holding) return;
   try {
     const s = await (await fetch('/api/status')).json();
-    statusDot.classList.toggle('on', s.connected);
-    statusText.textContent = s.connected ? 'connected'
-      : s.state === 'wait_code' ? 'pairing'
-      : s.state.replace('_', ' ');
-    pairEl.classList.toggle('visible', s.state === 'wait_code');
+    const waitCode = s.state === 'wait_code';
+    statusLine.classList.toggle('ok', s.connected);
+    statusLine.classList.remove('bad');
+    statusText.textContent = s.connected
+      ? (s.power === 'off' ? 'connected · TV off' : 'connected')
+      : waitCode ? 'waiting for code'
+      : s.state.replace('_', ' ') + '…';
+    const wasPairing = pairEl.classList.contains('visible');
+    pairEl.classList.toggle('visible', waitCode);
+    document.body.classList.toggle('pairing', waitCode);
+    if (waitCode && !wasPairing) setTimeout(() => codeEl.focus(), 50);
+    controlsEl.classList.toggle('offline', !s.connected);
     // TV power state is a separate signal from link state above — it can
     // read "connected" + power "unknown" right after a reconnect, or
     // "off" while the control channel is still up (CEC standby). Skipped
@@ -561,8 +652,10 @@ async function poll() {
     });
     pollDelay = s.connected ? 15000 : 3000;
   } catch (e) {
-    statusDot.classList.remove('on');
-    statusText.textContent = 'unreachable';
+    statusLine.classList.remove('ok');
+    statusLine.classList.add('bad');
+    statusText.textContent = 'remote unreachable';
+    controlsEl.classList.add('offline');
     pollDelay = 3000;
   }
 }
@@ -588,6 +681,7 @@ document.querySelectorAll('[data-key]:not(#power)').forEach(b => {
     b.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (down) return;
+      buzz();
       b.setPointerCapture(e.pointerId);
       down = true;
       holding = true;
@@ -601,6 +695,7 @@ document.querySelectorAll('[data-key]:not(#power)').forEach(b => {
     b.addEventListener('contextmenu', e => e.preventDefault());
   } else {
     bindPress(b);
+    b.addEventListener('pointerdown', () => buzz());
     b.onclick = () => sendKey(key, 'SHORT', b);
   }
 });
@@ -728,9 +823,11 @@ async function loadShortcuts() {
     down = true;
     fired = false;
     ring.style.transitionDuration = POWER_HOLD_MS + 'ms';
-    requestAnimationFrame(() => { ring.style.strokeDashoffset = 0; });
+    // a release before this frame must not leave the ring drawn full
+    requestAnimationFrame(() => { if (down) ring.style.strokeDashoffset = 0; });
     timer = setTimeout(() => {
       fired = true;
+      buzz(25);
       resetRing(150);
       sendKey('POWER', 'SHORT', powerBtn);
       // The TV won't report its new state instantly, so show a pending
@@ -749,7 +846,10 @@ async function loadShortcuts() {
     if (!down) return;
     down = false;
     clearTimeout(timer);
-    if (!fired) resetRing(150);
+    if (!fired) {
+      resetRing(150);
+      toast('Hold to switch TV power');
+    }
   };
   powerBtn.addEventListener('pointerup', release);
   powerBtn.addEventListener('pointercancel', release);
@@ -757,26 +857,45 @@ async function loadShortcuts() {
 }
 
 const sendBtn = document.getElementById('send');
+const codeEl = document.getElementById('code');
+function setPairMsg(text, cls = '') {
+  msgEl.textContent = text;
+  msgEl.className = cls;
+}
+// The code is hex only: drop anything else as it's typed, so a typo shows
+// up immediately instead of as an error after pressing Pair.
+codeEl.addEventListener('input', () => {
+  const clean = codeEl.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6);
+  if (clean !== codeEl.value) codeEl.value = clean;
+  sendBtn.disabled = clean.length !== 6;
+  setPairMsg('');
+});
+codeEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !sendBtn.disabled) sendBtn.onclick();
+});
 bindPress(sendBtn);
 sendBtn.onclick = async () => {
-  const code = document.getElementById('code').value.trim().toUpperCase();
+  const code = codeEl.value.trim().toUpperCase();
   if (!/^[0-9A-F]{6}$/.test(code)) {
-    msgEl.textContent = 'code must be 6 hex characters';
+    setPairMsg('The code is 6 characters, 0–9 and A–F', 'err');
     return;
   }
   pairing = true;
-  msgEl.textContent = 'pairing…';
+  sendBtn.disabled = true;
+  setPairMsg('Pairing…');
   try {
     const r = await (await fetch('/api/pair', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({code}),
     })).json();
-    msgEl.textContent = r.ok ? 'paired!' : (r.error || 'failed');
+    if (r.ok) setPairMsg('Paired!', 'ok');
+    else setPairMsg(r.error || 'Pairing failed — check the code', 'err');
   } catch (e) {
-    msgEl.textContent = 'request failed';
+    setPairMsg('Request failed — is the remote online?', 'err');
   }
   pairing = false;
+  sendBtn.disabled = codeEl.value.length !== 6;
   poll();
 };
 
@@ -1048,6 +1167,32 @@ importFile.onchange = async () => {
 };
 
 loadShortcuts();
+
+// Desktop: drive the TV from the keyboard. Ignored while typing in a field
+// or with a panel open. Arrow keys repeat via the browser's own key repeat,
+// each repeat a single SHORT (no START_LONG/END_LONG pairs, see above).
+const KEYMAP = {
+  ArrowUp: 'DPAD_UP', ArrowDown: 'DPAD_DOWN', ArrowLeft: 'DPAD_LEFT', ArrowRight: 'DPAD_RIGHT',
+  Enter: 'DPAD_CENTER', Backspace: 'BACK', Escape: 'BACK', h: 'HOME', ' ': 'MEDIA_PLAY_PAUSE',
+};
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest('input, textarea')) return;
+  if (document.body.classList.contains('pairing')) return;
+  if (logPanel.classList.contains('visible') || editPanel.classList.contains('visible')) {
+    if (e.key === 'Escape') { logCloseBtn.onclick(); editPanel.classList.remove('visible'); }
+    return;
+  }
+  const key = KEYMAP[e.key];
+  if (!key) return;
+  e.preventDefault();
+  const btn = document.querySelector(`[data-key="${key}"]`);
+  if (btn) {
+    btn.classList.add('pressed');
+    setTimeout(() => btn.classList.remove('pressed'), PRESS_MIN_MS);
+  }
+  sendKey(key, 'SHORT', btn);
+});
 </script>
 </body>
 </html>
