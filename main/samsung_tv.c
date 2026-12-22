@@ -203,8 +203,9 @@ static const struct {
     {"Jellyfin", "AprZAARz4r.Jellyfin"},
 };
 
-char *samsung_tv_installed_apps_json(void)
+char *samsung_tv_installed_apps_json(bool *needs_allow)
 {
+    *needs_allow = false;
     if (CONFIG_ATV_SAMSUNG_TV_IP[0] == '\0') {
         return NULL;
     }
@@ -237,7 +238,13 @@ char *samsung_tv_installed_apps_json(void)
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "Samsung TV: app probe failed: %s", esp_err_to_name(err));
             if (!reachable) {
-                break;  // TV off/unreachable: don't wait out every timeout
+                // Connected but no reply: the TV holds REST requests from a
+                // not-yet-allowed device open while it shows its "Allow"
+                // prompt (confirmed on the Q60T with curl). A connect
+                // failure instead means the TV is off/unreachable. Either
+                // way stop, so the httpd task isn't blocked for every ID.
+                *needs_allow = (err != ESP_ERR_HTTP_CONNECT);
+                break;
             }
             continue;
         }

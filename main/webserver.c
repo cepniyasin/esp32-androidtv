@@ -307,7 +307,14 @@ static esp_err_t app_post_handler(httpd_req_t *req)
 // it's a probe list, not the TV's own app list). Takes a few seconds.
 static esp_err_t samsung_apps_get_handler(httpd_req_t *req)
 {
-    char *out = samsung_tv_installed_apps_json();
+    bool needs_allow = false;
+    char *out = samsung_tv_installed_apps_json(&needs_allow);
+    if (out == NULL && needs_allow) {
+        // Distinct status so the UI can say "approve the prompt on the TV".
+        httpd_resp_set_status(req, "504 Gateway Timeout");
+        httpd_resp_set_type(req, "text/plain");
+        return httpd_resp_sendstr(req, "Samsung TV did not answer; allow this device on the TV");
+    }
     if (out == NULL) {
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Samsung TV unreachable");
         return ESP_FAIL;

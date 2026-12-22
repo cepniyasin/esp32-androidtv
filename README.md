@@ -189,7 +189,7 @@ remote could send them).
 | `/api/pair` | POST | `{"code":"A1B2C3"}` → `{"ok":bool}` (only valid in `wait_code` state) |
 | `/api/key` | POST | `{"key":"DPAD_UP","direction":"SHORT"}` — any name from the `RemoteKeyCode` enum, `KEYCODE_` prefix optional; direction `SHORT` (default) / `START_LONG` / `END_LONG`. `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE` reroute to the Samsung TV fallback when the Chromecast can't handle them (see [Volume control](#volume-control)) |
 | `/api/app` | POST | `{"link":"netflix://home"}` — app deep link; `samsung:<app id>` launches an app on the Samsung TV instead |
-| `/api/samsung/apps` | GET | `{"apps":[{"name":"YouTube","id":"111299001912"},...]}` — well-known apps installed on the Samsung TV (takes a few seconds); 500 if the TV is unreachable |
+| `/api/samsung/apps` | GET | `{"apps":[{"name":"YouTube","id":"111299001912"},...]}` — well-known apps installed on the Samsung TV (takes a few seconds); 504 while the TV's "Allow" prompt is pending, 500 if the TV is unreachable |
 | `/api/shortcuts` | GET | `{"items":[{"label":"Netflix","app_id":"netflix://home"},...]}` — the app shortcut buttons (defaults: Netflix, YouTube) |
 | `/api/shortcuts` | POST | same shape → `{"ok":true}`; max 10 items, label ≤ 31 chars, `app_id` ≤ 127 chars; saved to NVS |
 | `/api/logs` | GET | `?after=<n>` → `{"next":n,"dropped":bool,"text":str}` — new firmware log lines from the in-RAM ring buffer |
@@ -315,6 +315,13 @@ the same way (e.g. `samsung:3201606009684` = Spotify).
 Why a fixed list: Tizen 5 TVs (2020 on) no longer answer the WebSocket
 "list installed apps" command, so each known ID is probed with the TV's REST
 API (`GET http://<tv>:8001/api/v2/applications/<id>`, 200 = installed).
+
+The first time, the TV shows an **Allow** prompt for the ESP32 and holds the
+request until you answer, so the picker says to choose Allow on the TV and
+then tap **Try again**. After that the TV remembers the device (Settings →
+General → External Device Manager → Device Connection Manager → Device
+List), so give the ESP32 a fixed IP in your router to avoid being asked
+again.
 
 ### Moving shortcuts to another board
 

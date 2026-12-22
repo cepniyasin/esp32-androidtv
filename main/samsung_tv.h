@@ -27,5 +27,7 @@ bool samsung_tv_launch_app(const char *app_id);
 // Probes a built-in list of popular app IDs against the TV's REST API
 // (http://<ip>:8001) and returns {"apps":[{"name":..,"id":..},...]} for the
 // installed ones, or NULL if the TV is unreachable / not configured.
-// Blocks for up to a few seconds. Caller frees with cJSON_free().
-char *samsung_tv_installed_apps_json(void);
+// On NULL, *needs_allow is true if the TV accepted the connection but didn't
+// answer, which is what it does while showing its "Allow this device?"
+// prompt. Blocks for up to a few seconds. Caller frees with cJSON_free().
+char *samsung_tv_installed_apps_json(bool *needs_allow);

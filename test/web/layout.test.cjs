@@ -56,6 +56,7 @@ before(async () => {
     const url = new URL(req.url, 'http://x');
     const json = obj => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
     if (url.pathname === '/api/status') return json(status());
+    if (url.pathname === '/api/samsung/apps' && mock.appsStatus) { res.statusCode = mock.appsStatus; return res.end(); }
     if (url.pathname === '/api/samsung/apps') return json({ apps: [
       { name: 'Netflix', id: '3201907018807' }, { name: 'YouTube', id: '111299001912' }] });
     if (url.pathname === '/api/shortcuts' && req.method === 'POST') {
@@ -225,6 +226,22 @@ test('Samsung app picker adds a samsung:<id> shortcut', async () => {
     await page.waitForFunction(() => !document.getElementById('editpanel').classList.contains('visible'));
     assert.deepEqual(mock.saved.items.map(i => i.app_id), ['samsung:3201907018807', 'samsung:111299001912']);
   } finally {
+    await ctx.close();
+  }
+});
+
+test('Samsung app picker asks to allow the remote on the TV when it gets 504', async () => {
+  mock.state = 'connected';
+  mock.shortcuts = SIX_SHORTCUTS;
+  mock.appsStatus = 504;
+  const { ctx, page } = await open(DEVICES[2]);
+  try {
+    await page.click('#editapps');
+    await page.click('#editsamsung');
+    await page.waitForFunction(() => document.getElementById('editsamsung').textContent === 'Try again');
+    assert.match(await page.textContent('#samsungpick'), /Choose Allow on the TV/);
+  } finally {
+    mock.appsStatus = 0;
     await ctx.close();
   }
 });
