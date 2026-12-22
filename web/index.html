@@ -359,6 +359,24 @@
     background: #232a33; color: #cdd3da; height: 46px; font-weight: 600;
   }
   #editadd:disabled { opacity: 0.4; pointer-events: none; }
+  /* Samsung app picker: installed apps found on the TV, one tap to add */
+  #editsamsung {
+    background: none; color: #8ab4f8; height: 40px; font-weight: 600; font-size: 0.85rem;
+  }
+  #editsamsung:disabled { opacity: 0.6; }
+  #samsungpick { display: flex; flex-direction: column; gap: 6px; }
+  #editsamsung[hidden], #samsungpick[hidden] { display: none; }
+  #samsungpick p { margin: 0; font-size: 0.8rem; color: #9aa0a6; text-align: center; }
+  .pickrow {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #1b2129; border-radius: 12px; padding: 6px 6px 6px 14px;
+    font-size: 0.9rem; color: #e8eaed;
+  }
+  .pickrow button {
+    min-width: 72px; height: 36px; border-radius: 8px;
+    background: #232a33; color: #8ab4f8; font-weight: 600; font-size: 0.85rem;
+  }
+  .pickrow button:disabled { color: #81c995; opacity: 1; }
   #edittransfer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   #edittransfer button {
     background: none; color: #8ab4f8; height: 40px; font-weight: 600; font-size: 0.85rem;
@@ -452,6 +470,8 @@
     </div>
     <div id="editlist"></div>
     <button id="editadd">+ Add shortcut</button>
+    <button id="editsamsung" hidden>Add apps from Samsung TV</button>
+    <div id="samsungpick" hidden aria-live="polite"></div>
     <div id="edittransfer">
       <button id="editexport">Export to file</button>
       <button id="editimport">Import from file</button>
@@ -628,6 +648,7 @@ const HOLD_THRESHOLD_MS = 300;
 // Poll slowly while connected and stable; speed up only when things are
 // changing (pairing, reconnecting, unreachable).
 let pollDelay = 3000;
+let samsungOk = false;  // last /api/status said the Samsung TV is connected
 async function poll() {
   if (pairing || holding) return;
   try {
@@ -657,7 +678,8 @@ async function poll() {
     // max == 0: the Chromecast delegates volume to the TV over CEC and
     // can't change it itself — but the firmware falls back to talking to
     // a Samsung TV directly if one is configured and paired.
-    const volOk = (s.volume && s.volume.max > 0) || (s.samsung && s.samsung.connected);
+    samsungOk = !!(s.samsung && s.samsung.connected);
+    const volOk = (s.volume && s.volume.max > 0) || samsungOk;
     document.querySelectorAll('[data-vol]').forEach(v => {
       v.classList.toggle('nosupport', !volOk);
     });
@@ -1024,7 +1046,7 @@ function renderEditor() {
     label.oninput = () => { draft[i].label = label.value; };
     textrow.append(color, label);
     const appId = document.createElement('input');
-    appId.placeholder = 'Deep link (e.g. netflix://home)';
+    appId.placeholder = 'Link (netflix://home or samsung:<app id>)';
     appId.maxLength = APPID_MAX;
     appId.value = item.app_id;
     appId.oninput = () => { draft[i].app_id = appId.value; };
@@ -1054,7 +1076,78 @@ function renderEditor() {
     editList.appendChild(row);
   });
   editAdd.disabled = draft.length >= SHORTCUTS_MAX;
+  if (pickApps) renderPick();
 }
+
+// Samsung app picker: GET /api/samsung/apps returns the well-known apps
+// installed on the TV; each gets an Add button that appends a
+// samsung:<id> shortcut to the draft. Fetched once per editor open.
+const editSamsung = document.getElementById('editsamsung');
+const samsungPick = document.getElementById('samsungpick');
+let pickApps = null;  // null = not fetched yet this editor session
+
+function pickNote(text) {
+  const p = document.createElement('p');
+  p.textContent = text;
+  return p;
+}
+
+function renderPick() {
+  samsungPick.innerHTML = '';
+  if (pickApps.length === 0) {
+    samsungPick.append(pickNote('None of the known apps found on the TV. Type samsung:<app id> as a link to add another app.'));
+    return;
+  }
+  samsungPick.append(pickNote('Installed on the Samsung TV'));
+  for (const app of pickApps) {
+    const link = 'samsung:' + app.id;
+    const added = draft.some(d => d.app_id.trim() === link);
+    const row = document.createElement('div');
+    row.className = 'pickrow';
+    const name = document.createElement('span');
+    name.textContent = app.name;
+    const add = document.createElement('button');
+    add.textContent = added ? 'Added' : 'Add';
+    add.disabled = added || draft.length >= SHORTCUTS_MAX;
+    add.setAttribute('aria-label', (added ? 'Added ' : 'Add ') + app.name);
+    add.onclick = () => {
+      if (draft.length >= SHORTCUTS_MAX) return;
+      const item = {label: app.name.slice(0, LABEL_MAX), app_id: link, color: ''};
+      item.color = guessColor(item) || '';
+      draft.push(item);
+      renderEditor();
+      setEditMsg(`added ${app.name} — Save to keep it`, true);
+    };
+    bindPress(add);
+    row.append(name, add);
+    samsungPick.appendChild(row);
+  }
+}
+
+bindPress(editSamsung);
+editSamsung.onclick = async () => {
+  editSamsung.disabled = true;
+  editSamsung.textContent = 'Checking the TV…';
+  samsungPick.hidden = false;
+  samsungPick.innerHTML = '';
+  samsungPick.append(pickNote('Looking for installed apps, this takes a few seconds…'));
+  try {
+    const r = await fetch('/api/samsung/apps');
+    if (r.status === 504) throw new Error('allow');
+    if (!r.ok) throw new Error();
+    const j = await r.json();
+    pickApps = Array.isArray(j.apps) ? j.apps : [];
+    renderPick();
+    editSamsung.hidden = true;
+  } catch (e) {
+    samsungPick.innerHTML = '';
+    samsungPick.append(pickNote(e.message === 'allow'
+      ? 'The TV is asking whether to allow this remote. Choose Allow on the TV, then tap Try again.'
+      : "Couldn't reach the Samsung TV. Is it on?"));
+    editSamsung.textContent = 'Try again';
+    editSamsung.disabled = false;
+  }
+};
 
 function move(i, delta) {
   const j = i + delta;
@@ -1077,6 +1170,12 @@ editApps.onclick = () => {
   const colors = loadColorMap();
   draft = shortcuts.map(s => ({label: s.label, app_id: s.app_id, color: colorFor(s, colors)}));
   setEditMsg('');
+  pickApps = null;
+  samsungPick.hidden = true;
+  samsungPick.innerHTML = '';
+  editSamsung.hidden = !samsungOk;
+  editSamsung.disabled = false;
+  editSamsung.textContent = 'Add apps from Samsung TV';
   renderEditor();
   editPanel.classList.add('visible');
 };

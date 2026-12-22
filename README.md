@@ -14,7 +14,8 @@ install, no soldering.
 - Hold-to-confirm power button (a stray tap won't switch the TV off) that
   shows whether the TV is on or off
 - Up to 10 app shortcut buttons (deep links), editable in the UI with
-  per-button colors, export/import between boards
+  per-button colors, export/import between boards — plus apps on a paired
+  **Samsung TV**, picked from a list of what's installed
 - Live link status, dimmed controls while reconnecting, and a toast when a
   press doesn't reach the TV
 - Keyboard control on desktop (arrows, Enter, Backspace/Esc, H, Space)
@@ -187,7 +188,8 @@ remote could send them).
 | `/api/status` | GET | `{"paired":bool,"connected":bool,"state":str,"power":str,"volume":{level,max,muted},"samsung":{connected:bool},"version":str}` — `power` is `on` / `off` / `unknown` |
 | `/api/pair` | POST | `{"code":"A1B2C3"}` → `{"ok":bool}` (only valid in `wait_code` state) |
 | `/api/key` | POST | `{"key":"DPAD_UP","direction":"SHORT"}` — any name from the `RemoteKeyCode` enum, `KEYCODE_` prefix optional; direction `SHORT` (default) / `START_LONG` / `END_LONG`. `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE` reroute to the Samsung TV fallback when the Chromecast can't handle them (see [Volume control](#volume-control)) |
-| `/api/app` | POST | `{"link":"netflix://home"}` — app deep link |
+| `/api/app` | POST | `{"link":"netflix://home"}` — app deep link; `samsung:<app id>` launches an app on the Samsung TV instead |
+| `/api/samsung/apps` | GET | `{"apps":[{"name":"YouTube","id":"111299001912"},...]}` — well-known apps installed on the Samsung TV (takes a few seconds); 504 while the TV's "Allow" prompt is pending, 500 if the TV is unreachable |
 | `/api/shortcuts` | GET | `{"items":[{"label":"Netflix","app_id":"netflix://home"},...]}` — the app shortcut buttons (defaults: Netflix, YouTube) |
 | `/api/shortcuts` | POST | same shape → `{"ok":true}`; max 10 items, label ≤ 31 chars, `app_id` ≤ 127 chars; saved to NVS |
 | `/api/logs` | GET | `?after=<n>` → `{"next":n,"dropped":bool,"text":str}` — new firmware log lines from the in-RAM ring buffer |
@@ -204,7 +206,7 @@ main/               firmware sources (one .c/.h per subsystem)
   proto_frame.*     varint length-delimited framing (transport-agnostic)
   pairing.*         pairing state machine + secret computation
   remote.*          control channel: configure, keepalive, keys, app links
-  samsung_tv.*      Samsung TV WebSocket volume fallback (optional)
+  samsung_tv.*      Samsung TV volume fallback + app launch/picker (optional)
   shortcuts.*       app shortcut list: defaults, validation, NVS blob
   webserver.*       esp_http_server routes + mDNS
   app_state.*       shared status struct + command queues
@@ -298,6 +300,28 @@ Known-working examples (may vary by app version):
 Many apps accept their website URL as a deep link. If nothing happens on the
 TV, search "<app name> android tv deep link" — anything the app registers as
 an Android intent filter works.
+
+### Apps on a Samsung TV
+
+With the [Samsung TV fallback](#volume-control) paired, a shortcut can also
+launch an app on the Samsung TV itself (this switches the TV away from the
+Chromecast's input). In the editor, tap **Add apps from Samsung TV**: the
+ESP32 checks a built-in list of popular apps (Netflix, YouTube, Prime Video,
+Disney+, Apple TV, Max, Spotify, Deezer, Plex, Twitch, Jellyfin) against the
+TV and lists the installed ones; **Add** creates a shortcut with the link
+`samsung:<app id>`. Any other app can be added by typing its Samsung app ID
+the same way (e.g. `samsung:3201606009684` = Spotify).
+
+Why a fixed list: Tizen 5 TVs (2020 on) no longer answer the WebSocket
+"list installed apps" command, so each known ID is probed with the TV's REST
+API (`GET http://<tv>:8001/api/v2/applications/<id>`, 200 = installed).
+
+The first time, the TV shows an **Allow** prompt for the ESP32 and holds the
+request until you answer, so the picker says to choose Allow on the TV and
+then tap **Try again**. After that the TV remembers the device (Settings →
+General → External Device Manager → Device Connection Manager → Device
+List), so give the ESP32 a fixed IP in your router to avoid being asked
+again.
 
 ### Moving shortcuts to another board
 
