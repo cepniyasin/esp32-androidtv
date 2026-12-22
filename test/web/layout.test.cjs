@@ -56,6 +56,14 @@ before(async () => {
     const url = new URL(req.url, 'http://x');
     const json = obj => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
     if (url.pathname === '/api/status') return json(status());
+    if (url.pathname === '/api/samsung/apps') return json({ apps: [
+      { name: 'Netflix', id: '3201907018807' }, { name: 'YouTube', id: '111299001912' }] });
+    if (url.pathname === '/api/shortcuts' && req.method === 'POST') {
+      let body = '';
+      req.on('data', c => { body += c; });
+      req.on('end', () => { mock.saved = JSON.parse(body); json({ ok: true }); });
+      return;
+    }
     if (url.pathname === '/api/shortcuts') return json({ items: mock.shortcuts });
     if (url.pathname === '/api/logs') return json({ text: '', next: 0, dropped: false });
     if (url.pathname.startsWith('/api/')) return json({ ok: true });
@@ -200,3 +208,23 @@ for (const dev of DEVICES) {
     });
   }
 }
+
+test('Samsung app picker adds a samsung:<id> shortcut', async () => {
+  mock.state = 'connected';
+  mock.shortcuts = [{ label: 'Netflix', app_id: 'samsung:3201907018807' }];
+  mock.saved = null;
+  const { ctx, page } = await open(DEVICES[2]);
+  try {
+    await page.click('#editapps');
+    await page.click('#editsamsung');
+    // Netflix is already a shortcut, so only YouTube can be added
+    assert.equal(await page.isDisabled('button[aria-label="Added Netflix"]'), true);
+    await page.click('button[aria-label="Add YouTube"]');
+    assert.equal(await page.isDisabled('button[aria-label="Added YouTube"]'), true);
+    await page.click('#editsave');
+    await page.waitForFunction(() => !document.getElementById('editpanel').classList.contains('visible'));
+    assert.deepEqual(mock.saved.items.map(i => i.app_id), ['samsung:3201907018807', 'samsung:111299001912']);
+  } finally {
+    await ctx.close();
+  }
+});

@@ -276,6 +276,20 @@ static esp_err_t app_post_handler(httpd_req_t *req)
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "missing link");
         return ESP_FAIL;
     }
+    // "samsung:<appId>" (added via the editor's Samsung app picker) launches
+    // an app on the Samsung TV itself, independent of the Chromecast link.
+    if (strncmp(link, "samsung:", 8) == 0) {
+        if (!g_samsung_status.connected) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not connected to the Samsung TV");
+            return ESP_FAIL;
+        }
+        if (!samsung_tv_launch_app(link + 8)) {
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "samsung launch failed");
+            return ESP_FAIL;
+        }
+        httpd_resp_set_type(req, "application/json");
+        return httpd_resp_sendstr(req, "{\"ok\":true}");
+    }
     if (!g_atv_status.connected) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not connected to the TV");
         return ESP_FAIL;
@@ -286,6 +300,22 @@ static esp_err_t app_post_handler(httpd_req_t *req)
     }
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
+// GET /api/samsung/apps -> {"apps":[{"name":"YouTube","id":"111299001912"},..]}:
+// the well-known apps installed on the Samsung TV (see samsung_tv.c for why
+// it's a probe list, not the TV's own app list). Takes a few seconds.
+static esp_err_t samsung_apps_get_handler(httpd_req_t *req)
+{
+    char *out = samsung_tv_installed_apps_json();
+    if (out == NULL) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Samsung TV unreachable");
+        return ESP_FAIL;
+    }
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t err = httpd_resp_sendstr(req, out);
+    cJSON_free(out);
+    return err;
 }
 
 // GET /api/shortcuts -> {"items":[{"label":"..","app_id":".."},...]}. The
@@ -487,8 +517,8 @@ esp_err_t webserver_start(void)
     // Phones hold several keep-alive connections; without LRU purge the
     // server starts refusing new requests, which looks like dropouts.
     config.lru_purge_enable = true;
-    // Default is 8; we register 12 (page, manifest, 3 icons, 7 API).
-    config.max_uri_handlers = 14;
+    // Default is 8; we register 14 (page, manifest, 3 icons, 9 API).
+    config.max_uri_handlers = 15;
     // The shortcuts handlers put an AppShortcuts struct (~1.6 KB) and a
     // serialize buffer on the stack; the 4 KB default is too tight for that.
     config.stack_size = 8192;
@@ -523,6 +553,8 @@ esp_err_t webserver_start(void)
     static const httpd_uri_t repair_uri = {
         .uri = "/api/repair", .method = HTTP_POST, .handler = repair_post_handler
     };
+    static const httpd_uri_t samsung_apps_uri = {
+        .uri = "/api/samsung/apps", .method = HTTP_GET, .handler = samsung_apps_get_handler};
     static const httpd_uri_t logs_uri = {
         .uri = "/api/logs", .method = HTTP_GET, .handler = logs_get_handler
     };
@@ -550,7 +582,8 @@ esp_err_t webserver_start(void)
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &shortcuts_get_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &shortcuts_post_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &logs_uri));
-    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &repair_uri));  // 13 of max_uri_handlers (14)
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &repair_uri));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &samsung_apps_uri));  // 14 of max_uri_handlers (15)
 
     ESP_LOGI(TAG, "Web UI at http://androidtv-remote.local/ (port 80)");
     return ESP_OK;
