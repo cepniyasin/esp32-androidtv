@@ -114,10 +114,10 @@ This turns the two hardest subsystems (framing and the hash) into test-against-a
 ## 6. Phased plan (each phase has a deliverable + acceptance test)
 
 ### Phase 0 — Scaffolding
-- PlatformIO project (`platformio.ini`, `framework = espidf`); WiFi connect from config (SSID/pass in NVS or `menuconfig` via `pio run -t menuconfig`).
+- PlatformIO project (`platformio.ini`, `framework = espidf`); WiFi connect from config (SSID/pass in NVS or `menuconfig` via `pio run -e <env> -t menuconfig`).
 - Add nanopb as a vendored ESP-IDF component; wire the proto→C codegen into the build.
 - Serial logging (kept for debug output only — not used for any user-facing input).
-- **Accept:** `pio run -t upload` builds and flashes clean with a dummy generated `.pb.h` included; device joins WiFi and prints its IP over serial.
+- **Accept:** `pio run -e <env> -t upload` builds and flashes clean with a dummy generated `.pb.h` included; device joins WiFi and prints its IP over serial.
 
 ### Phase 1 — Mutual TLS to the pairing port (highest-risk infra)
 - Pre-generate an RSA-2048 key + self-signed client cert **on a PC with openssl** and embed both as PEM in firmware (simplest; avoids slow on-device keygen). On-device keygen is a later option if desired.

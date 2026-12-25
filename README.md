@@ -93,7 +93,9 @@ pio run -e <env> -t upload
 `<env>` is one of the environments in `platformio.ini`:
 `esp32doit-devkit-v1` (WROOM-32), `esp32-c3-devkitm-1` (ESP32-C3-MINI-1), or
 `telia` (the same C3 board, with its own settings for a Telia box). All build
-from the same `main/` sources — pick the one matching your board.
+from the same `main/` sources — pick the one matching your board. `-e` is
+required: without it `pio run` stops with an error, so a board can't get
+another board's WiFi and TV addresses.
 
 That's it. The remote reconnects automatically on every boot from then on.
 
@@ -224,7 +226,7 @@ tools/              gen_cert.sh, gen_proto.sh, test_host.sh, bump_version.sh
 ## Development
 
 ```sh
-pio run                       # build all envs
+pio run -e <env>              # build one env (repeat -e for more)
 pio run -e <env> -t upload    # flash
 pio run -e <env> -t monitor   # serial log, 115200 baud
 ./tools/test_host.sh          # host-side unit tests (framing vs. golden bytes)
