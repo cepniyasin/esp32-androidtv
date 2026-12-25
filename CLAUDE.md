@@ -5,12 +5,13 @@ ESP-IDF firmware (built with PlatformIO) that pairs with and controls a Chromeca
 ## Build / flash / monitor
 
 ```
-pio run                             # build all envs
-pio run -e <env>                    # build one target, e.g. esp32-c3-devkitm-1
+pio run -e <env>                    # build one target, e.g. esp32-c3-devkitm-1 (repeat -e for more)
 pio run -e <env> -t upload          # flash
 pio run -e <env> -t monitor         # serial log (115200)
 pio run -e <env> -t menuconfig      # set WiFi SSID/password (menu "Android TV Remote")
 ```
+
+`-e` is required: without it `pio run` stops with an error on purpose (stub env in `platformio.ini`), because `-t upload` would flash every env in turn and leave a C3 with the wrong WiFi/TV settings. A new env must also be added to the build list in `.github/workflows/build.yml`.
 
 WiFi credentials live in Kconfig (`ATV_WIFI_SSID` / `ATV_WIFI_PASSWORD`, set via menuconfig → stored per-env in `sdkconfig.<env>`, gitignored local state — each board target keeps its own WiFi config).
 
