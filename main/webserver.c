@@ -473,7 +473,7 @@ static esp_err_t logs_get_handler(httpd_req_t *req)
 static esp_err_t mdns_start(void)
 {
     ESP_ERROR_CHECK(mdns_init());
-    ESP_ERROR_CHECK(mdns_hostname_set("androidtv-remote"));
+    ESP_ERROR_CHECK(mdns_hostname_set("tv"));
     ESP_ERROR_CHECK(mdns_instance_name_set("ESP32 Android TV Remote"));
     ESP_ERROR_CHECK(mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0));
     return ESP_OK;
@@ -552,6 +552,6 @@ esp_err_t webserver_start(void)
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &logs_uri));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &repair_uri));  // 13 of max_uri_handlers (14)
 
-    ESP_LOGI(TAG, "Web UI at http://androidtv-remote.local/ (port 80)");
+    ESP_LOGI(TAG, "Web UI at http://tv.local/ (port 80)");
     return ESP_OK;
 }
