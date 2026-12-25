@@ -288,7 +288,8 @@ static esp_err_t app_post_handler(httpd_req_t *req)
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
-// GET /api/shortcuts -> {"items":[{"label":"..","app_id":".."},...]}. The
+// GET /api/shortcuts -> {"items":[{"label":"..","app_id":"..","color":"#rrggbb"},...]}
+// ("color" is left out when not set). The
 // web UI renders one launch button per entry; app_id is the same deep-link
 // a button then POSTs back to /api/app. Falls back to built-in defaults
 // until the user saves their own list (see shortcuts.c).
@@ -310,6 +311,9 @@ static esp_err_t shortcuts_get_handler(httpd_req_t *req)
         }
         cJSON_AddStringToObject(o, "label", sc.items[i].label);
         cJSON_AddStringToObject(o, "app_id", sc.items[i].app_id);
+        if (sc.items[i].color[0] != '\0') {
+            cJSON_AddStringToObject(o, "color", sc.items[i].color);
+        }
         cJSON_AddItemToArray(items, o);
     }
 
@@ -325,12 +329,12 @@ static esp_err_t shortcuts_get_handler(httpd_req_t *req)
     return err;
 }
 
-// POST /api/shortcuts with {"items":[{"label":"..","app_id":".."},...]}:
-// validates count and per-entry lengths, then persists the list to NVS.
+// POST /api/shortcuts with the same shape ("color" optional):
+// validates count, per-entry lengths and color format, then persists the list to NVS.
 // Rejects malformed/oversized bodies so a bad config can't reach flash.
 static esp_err_t shortcuts_post_handler(httpd_req_t *req)
 {
-    // Bound the body: SHORTCUTS_MAX entries of label(32)+app_id(128) plus
+    // Bound the body: SHORTCUTS_MAX entries of label(32)+app_id(128)+color(8) plus
     // JSON overhead fit well under this; anything larger is malformed.
     if (req->content_len == 0 || req->content_len > 4096) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad body size");
@@ -377,16 +381,22 @@ static esp_err_t shortcuts_post_handler(httpd_req_t *req)
         cJSON *it = cJSON_GetArrayItem(items, i);
         cJSON *label = cJSON_GetObjectItem(it, "label");
         cJSON *app_id = cJSON_GetObjectItem(it, "app_id");
+        cJSON *color = cJSON_GetObjectItem(it, "color");  // optional
         if (!cJSON_IsString(label) || !cJSON_IsString(app_id) ||
             label->valuestring[0] == '\0' || app_id->valuestring[0] == '\0' ||
             strlen(label->valuestring) >= sizeof(sc.items[i].label) ||
-            strlen(app_id->valuestring) >= sizeof(sc.items[i].app_id)) {
+            strlen(app_id->valuestring) >= sizeof(sc.items[i].app_id) ||
+            (color != NULL && (!cJSON_IsString(color) ||
+                               strlen(color->valuestring) >= sizeof(sc.items[i].color)))) {
             cJSON_Delete(root);
             httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid shortcut entry");
             return ESP_FAIL;
         }
         strlcpy(sc.items[i].label, label->valuestring, sizeof(sc.items[i].label));
         strlcpy(sc.items[i].app_id, app_id->valuestring, sizeof(sc.items[i].app_id));
+        if (color != NULL) {
+            strlcpy(sc.items[i].color, color->valuestring, sizeof(sc.items[i].color));
+        }
         sc.items_count++;
     }
     cJSON_Delete(root);

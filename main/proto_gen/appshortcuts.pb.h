@@ -13,6 +13,7 @@
 typedef struct _AppShortcut {
     char label[32];
     char app_id[128];
+    char color[8]; /* "#rrggbb", empty = not set (also in lists saved before this field) */
 } AppShortcut;
 
 typedef struct _AppShortcuts {
@@ -26,20 +27,22 @@ extern "C" {
 #endif
 
 /* Initializer values for message structs */
-#define AppShortcut_init_default                 {"", ""}
+#define AppShortcut_init_default                 {"", "", ""}
 #define AppShortcuts_init_default                {0, {AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default, AppShortcut_init_default}}
-#define AppShortcut_init_zero                    {"", ""}
+#define AppShortcut_init_zero                    {"", "", ""}
 #define AppShortcuts_init_zero                   {0, {AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero, AppShortcut_init_zero}}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define AppShortcut_label_tag                    1
 #define AppShortcut_app_id_tag                   2
+#define AppShortcut_color_tag                    3
 #define AppShortcuts_items_tag                   1
 
 /* Struct field encoding specification for nanopb */
 #define AppShortcut_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, STRING,   label,             1) \
-X(a, STATIC,   SINGULAR, STRING,   app_id,            2)
+X(a, STATIC,   SINGULAR, STRING,   app_id,            2) \
+X(a, STATIC,   SINGULAR, STRING,   color,             3)
 #define AppShortcut_CALLBACK NULL
 #define AppShortcut_DEFAULT NULL
 
@@ -58,8 +61,8 @@ extern const pb_msgdesc_t AppShortcuts_msg;
 
 /* Maximum encoded size of messages (where known) */
 #define APPSHORTCUTS_PB_H_MAX_SIZE               AppShortcuts_size
-#define AppShortcut_size                         163
-#define AppShortcuts_size                        1660
+#define AppShortcut_size                         172
+#define AppShortcuts_size                        1750
 
 #ifdef __cplusplus
 } /* extern "C" */
