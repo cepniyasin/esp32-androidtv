@@ -6,6 +6,7 @@ syntax = "proto3";
 message AppShortcut {
   string label = 1;
   string app_id = 2;
+  string color = 3;  // "#rrggbb", empty = not set (also in lists saved before this field)
 }
 
 message AppShortcuts {

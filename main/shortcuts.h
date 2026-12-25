@@ -3,7 +3,7 @@
 #include "esp_err.h"
 #include "appshortcuts.pb.h"
 
-// App shortcut row config: a data-driven list of {label, app_id} entries
+// App shortcut row config: a data-driven list of {label, app_id, color} entries
 // the web UI renders as launch buttons. app_id is the deep-link / intent
 // handed to RemoteAppLinkLaunchRequest (e.g. "netflix://home"). The list is
 // serialized with nanopb and persisted as a single NVS blob (see store.c),
@@ -22,5 +22,6 @@ void shortcuts_load(AppShortcuts *out);
 
 // Validate and persist a shortcut list as a single NVS blob (one flash
 // write). Returns ESP_ERR_INVALID_ARG if the list violates the caps (too
-// many entries, or an entry with an empty/overlong label or app_id).
+// many entries, or an entry with an empty/overlong label or app_id, or a
+// color that isn't "" or "#rrggbb").
 esp_err_t shortcuts_save(const AppShortcuts *in);
