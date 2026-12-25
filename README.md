@@ -297,11 +297,15 @@ Known-working examples (may vary by app version):
 | Prime Video | `https://app.primevideo.com` |
 | Spotify | `spotify://` |
 | YouTube Music | `https://music.youtube.com` |
-| Any installed app | `market://launch?id=<package>`, e.g. `se.tv4.tv4playtab` (the `id=` in its Google Play URL) |
+| TV4 Play | `tv4play://` |
 
 Many apps accept their website URL as a deep link. If nothing happens on the
 TV, search "<app name> android tv deep link" — anything the app registers as
 an Android intent filter works.
+
+`market://launch?id=<package>` opens an app by its package name on some TVs,
+but not all: a Telia box (Telia Nordic STB, DV8919) drops the control
+connection every time it gets one, and the remote has to reconnect.
 
 ### Moving shortcuts to another board
 
