@@ -14,9 +14,10 @@ pio run -e <env> -t menuconfig      # set WiFi SSID/password (menu "Android TV R
 
 WiFi credentials live in Kconfig (`ATV_WIFI_SSID` / `ATV_WIFI_PASSWORD`, set via menuconfig → stored per-env in `sdkconfig.<env>`, gitignored local state — each board target keeps its own WiFi config).
 
-Target boards (two `platformio.ini` envs, same `main/` sources — no core-pinning or board-specific code paths, so both build from one codebase):
+Target boards (three `platformio.ini` envs, same `main/` sources — no core-pinning or board-specific code paths, so all build from one codebase):
 - `esp32doit-devkit-v1` — DOIT ESP32 DevKit v1, WROOM-32 (dual-core Xtensa), 4 MB flash, no PSRAM.
 - `esp32-c3-devkitm-1` — ESP32-C3-MINI-1 (single-core RISC-V), 4 MB flash, no PSRAM.
+- `telia` — same C3 board and firmware, separate `sdkconfig.telia` for a Telia box (Telia Nordic STB, DV8919). Verified with the reference library: pairs, d-pad works, `volume_info` max is 0, so volume uses the Samsung fallback.
 
 ## Layout
 
@@ -72,7 +73,7 @@ Since volume can't be controlled via the Android TV Remote protocol on this hard
 - [x] Phase 0 — scaffolding (PlatformIO + espidf, nanopb vendored, codegen, WiFi bring-up)
 - [x] Phase 1 — mutual TLS to :6467 (verified against the real Chromecast HD)
 - [x] Phase 2 — protobuf framing (host tests: `tools/test_host.sh`, golden bytes from reference lib in `test/`)
-- [x] Phase 3 — web server bring-up (+mDNS, verified from LAN via androidtv-remote.local)
+- [x] Phase 3 — web server bring-up (+mDNS, verified from LAN; hostname is now `tv.local`, was `androidtv-remote.local`)
 - [x] Phase 4 — pairing state machine + secret (live-paired with the Chromecast HD via the web form). NOTE: if `tools/gen_cert.sh` ever regenerates the cert, rerun `test/gen_pairing_oracle.py` — `test/golden_pairing.inc` is derived from the local client cert.
 - [x] Phase 5 — control channel + keepalive (verified: stays connected, auto-reconnects)
 - [x] Phase 6 — key injection (verified: web buttons drive the TV)
