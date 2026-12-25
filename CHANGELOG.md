@@ -1,3 +1,10 @@
+# [0.10.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.9.0...v0.10.0) (2026-12-25)
+
+
+### Features
+
+* save shortcut button colors on the board ([#27](https://github.com/cepniyasin/esp32-androidtv/issues/27)) ([aaa70b4](https://github.com/cepniyasin/esp32-androidtv/commit/aaa70b467ed25d9f757ebb16420934f42e59138e))
+
 # [0.9.0](https://github.com/cepniyasin/esp32-androidtv/compare/v0.8.2...v0.9.0) (2026-12-25)
 
 
