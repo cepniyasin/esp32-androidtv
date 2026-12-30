@@ -15,7 +15,7 @@ idf_component_register(
          "proto_gen/remotemessage.pb.c"
          "proto_gen/appshortcuts.pb.c"
     INCLUDE_DIRS "." "proto_gen"
-    PRIV_REQUIRES nvs_flash esp_wifi nanopb mbedtls esp_http_server json esp_websocket_client
+    PRIV_REQUIRES nvs_flash esp_wifi nanopb mbedtls esp_http_server esp_http_client json esp_websocket_client
     EMBED_TXTFILES "../certs/client.pem" "../certs/client.key" "../web/index.html"
     EMBED_FILES "../web/icon-192.png" "../web/icon-512.png" "../web/apple-touch-icon.png"
 )
