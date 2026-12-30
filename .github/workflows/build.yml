@@ -58,4 +58,5 @@ jobs:
       # pairing selftest would fail with it; that's a runtime check, not a
       # build one, and CI artifacts are never flashed.
       - run: ./tools/gen_cert.sh
-      - run: pio run
+      # Every env by name: pio run without -e is blocked on purpose (platformio.ini).
+      - run: pio run -e esp32doit-devkit-v1 -e esp32-c3-devkitm-1 -e telia

@@ -7,7 +7,7 @@
 // Captures everything written through ESP_LOG* into a small in-RAM ring
 // buffer, so the web UI can show live firmware logs without a serial
 // monitor. Installed as an esp_log vprintf hook; still forwards to the
-// original hook (UART) so `pio run -t monitor` keeps working unchanged.
+// original hook (UART) so `pio run -e <env> -t monitor` keeps working unchanged.
 
 // Call once, as early as possible in app_main (before nvs_flash_init) so
 // boot-time logs are captured too.

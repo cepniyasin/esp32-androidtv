@@ -44,7 +44,7 @@ static void event_handler(void *arg, esp_event_base_t base, int32_t id, void *da
 esp_err_t wifi_connect(void)
 {
     if (strlen(CONFIG_ATV_WIFI_SSID) == 0) {
-        ESP_LOGE(TAG, "No WiFi SSID configured. Run 'pio run -t menuconfig' -> Android TV Remote.");
+        ESP_LOGE(TAG, "No WiFi SSID configured. Run 'pio run -e <env> -t menuconfig' -> Android TV Remote.");
         return ESP_ERR_INVALID_STATE;
     }
 

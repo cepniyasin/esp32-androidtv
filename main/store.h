@@ -17,7 +17,7 @@ esp_err_t store_set_samsung_token(const char *token);
 
 // App shortcut config, persisted as a single serialized blob under one NVS
 // key (see main/shortcuts.c). The serialized AppShortcuts message tops out
-// around 1660 bytes; this leaves room plus the 1-byte format marker, and
+// around 1750 bytes; this leaves room plus the 1-byte format marker, and
 // stays far under the ~4000-byte NVS blob-entry cap.
 #define SHORTCUTS_BLOB_MAX 1792
 // Returns ESP_ERR_NVS_NOT_FOUND if nothing has been saved yet (so callers

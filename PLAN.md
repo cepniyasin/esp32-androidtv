@@ -83,7 +83,7 @@ Instruction to the agent: **before writing any C, fetch these files and read `pa
 - **nanopb** — lightweight protobuf codegen for embedded C. Generate `.pb.c/.pb.h` from the reference `.proto` files.
 - **esp_http_server** (bundled) — serves the web UI and its JSON endpoints on port 80.
 - **NVS** — persist the client key/cert and "paired" flag.
-- **mDNS** (bundled component) — discover the TV via `_androidtvremote2._tcp` instead of hardcoding its IP, and advertise the ESP32 itself (e.g. `androidtv-remote.local`) so users don't need to hunt for its DHCP-assigned address.
+- **mDNS** (bundled component) — discover the TV via `_androidtvremote2._tcp` instead of hardcoding its IP, and advertise the ESP32 itself (e.g. `tv.local`) so users don't need to hunt for its DHCP-assigned address.
 
 ---
 
@@ -114,10 +114,10 @@ This turns the two hardest subsystems (framing and the hash) into test-against-a
 ## 6. Phased plan (each phase has a deliverable + acceptance test)
 
 ### Phase 0 — Scaffolding
-- PlatformIO project (`platformio.ini`, `framework = espidf`); WiFi connect from config (SSID/pass in NVS or `menuconfig` via `pio run -t menuconfig`).
+- PlatformIO project (`platformio.ini`, `framework = espidf`); WiFi connect from config (SSID/pass in NVS or `menuconfig` via `pio run -e <env> -t menuconfig`).
 - Add nanopb as a vendored ESP-IDF component; wire the proto→C codegen into the build.
 - Serial logging (kept for debug output only — not used for any user-facing input).
-- **Accept:** `pio run -t upload` builds and flashes clean with a dummy generated `.pb.h` included; device joins WiFi and prints its IP over serial.
+- **Accept:** `pio run -e <env> -t upload` builds and flashes clean with a dummy generated `.pb.h` included; device joins WiFi and prints its IP over serial.
 
 ### Phase 1 — Mutual TLS to the pairing port (highest-risk infra)
 - Pre-generate an RSA-2048 key + self-signed client cert **on a PC with openssl** and embed both as PEM in firmware (simplest; avoids slow on-device keygen). On-device keygen is a later option if desired.
@@ -130,10 +130,10 @@ This turns the two hardest subsystems (framing and the hash) into test-against-a
 - **Accept:** round-trip encode/decode of a known message matches the golden capture.
 
 ### Phase 3 — Local web server bring-up
-- Start `esp_http_server` on port 80 once WiFi is connected; advertise the ESP32 over mDNS (e.g. `androidtv-remote.local`) so a browser can find it without reading the DHCP lease.
+- Start `esp_http_server` on port 80 once WiFi is connected; advertise the ESP32 over mDNS (e.g. `tv.local`) so a browser can find it without reading the DHCP lease.
 - Serve a single embedded static page (`web/index.html`, inlined CSS/JS, embedded into the binary via `board_build.embed_files`) plus a `GET /api/status` JSON endpoint (`{paired, connected}`) backed by state in NVS/RAM.
 - No dynamic behavior yet — this phase just proves static asset serving and the status endpoint work from a browser on another device on the LAN.
-- **Accept:** from a phone/laptop on the same WiFi, `http://androidtv-remote.local/` loads the page and `/api/status` returns valid JSON.
+- **Accept:** from a phone/laptop on the same WiFi, `http://tv.local/` loads the page and `/api/status` returns valid JSON.
 
 ### Phase 4 — Pairing state machine + secret (highest-risk logic)
 - Implement the message exchange in the order the reference does: PairingRequest → Ack, PairingOption → Ack, PairingConfiguration → Ack, (TV displays code) → **user enters code** → compute secret → PairingSecret → Ack.

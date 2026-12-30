@@ -23,7 +23,7 @@ install, no soldering.
 - Volume/mute — via a **Samsung TV** fallback when paired with one (see
   [Volume control](#volume-control) below); the Android TV Remote protocol
   itself has no volume support on Chromecast with Google TV
-- Reachable at `http://androidtv-remote.local/` via mDNS
+- Reachable at `http://tv.local/` via mDNS
 - Installable as a **Progressive Web App** — add it to your phone's home
   screen and it opens full-screen, like a native remote app (see
   [Install as an app](#install-as-an-app-pwa) below)
@@ -86,14 +86,17 @@ pio run -e <env> -t menuconfig          # menu: "Android TV Remote"
 pio run -e <env> -t upload
 
 # 4. Pair: open the web UI from any device on the same WiFi
-#    http://androidtv-remote.local/  (or the IP printed on serial)
+#    http://tv.local/  (or the IP printed on serial)
 #    The page switches to "Pair with your TV"; type the 6-character code
 #    the TV shows -> Pair -> done.
 ```
 
 `<env>` is one of the environments in `platformio.ini`:
-`esp32doit-devkit-v1` (WROOM-32) or `esp32-c3-devkitm-1` (ESP32-C3-MINI-1).
-Both build from the same `main/` sources — pick the one matching your board.
+`esp32doit-devkit-v1` (WROOM-32), `esp32-c3-devkitm-1` (ESP32-C3-MINI-1), or
+`telia` (the same C3 board, with its own settings for a Telia box). All build
+from the same `main/` sources — pick the one matching your board. `-e` is
+required: without it `pio run` stops with an error, so a board can't get
+another board's WiFi and TV addresses.
 
 That's it. The remote reconnects automatically on every boot from then on.
 
@@ -110,7 +113,7 @@ instead of living as a browser tab — worth doing, since it opens full-screen
 with no address bar, gets its own home-screen icon, and launches straight
 into the remote.
 
-- **iOS (Safari):** open `http://androidtv-remote.local/`, tap the **Share**
+- **iOS (Safari):** open `http://tv.local/`, tap the **Share**
   icon, then **Add to Home Screen**.
 - **Android (Chrome):** open the page, tap the **⋮** menu, then **Add to Home
   screen** / **Install app** (Chrome may also prompt automatically).
@@ -187,11 +190,11 @@ remote could send them).
 | `/` | GET | the remote UI |
 | `/api/status` | GET | `{"paired":bool,"connected":bool,"state":str,"power":str,"volume":{level,max,muted},"samsung":{connected:bool},"version":str}` — `power` is `on` / `off` / `unknown` |
 | `/api/pair` | POST | `{"code":"A1B2C3"}` → `{"ok":bool}` (only valid in `wait_code` state) |
-| `/api/key` | POST | `{"key":"DPAD_UP","direction":"SHORT"}` — any name from the `RemoteKeyCode` enum, `KEYCODE_` prefix optional; direction `SHORT` (default) / `START_LONG` / `END_LONG`. `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE` reroute to the Samsung TV fallback when the Chromecast can't handle them (see [Volume control](#volume-control)) |
+| `/api/key` | POST | `{"key":"DPAD_UP","direction":"SHORT"}` — one of `DPAD_UP`/`DPAD_DOWN`/`DPAD_LEFT`/`DPAD_RIGHT`/`DPAD_CENTER`, `BACK`, `HOME`, `POWER`, `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE`, `MEDIA_PLAY_PAUSE`, `SEARCH`, `KEYCODE_` prefix optional (others return 400); direction `SHORT` (default) / `START_LONG` / `END_LONG`. `VOLUME_UP`/`VOLUME_DOWN`/`VOLUME_MUTE` reroute to the Samsung TV fallback when the Chromecast can't handle them (see [Volume control](#volume-control)) |
 | `/api/app` | POST | `{"link":"netflix://home"}` — app deep link; `samsung:<app id>` launches an app on the Samsung TV instead |
 | `/api/samsung/apps` | GET | `{"apps":[{"name":"YouTube","id":"111299001912"},...]}` — well-known apps installed on the Samsung TV (takes a few seconds); 504 while the TV's "Allow" prompt is pending, 500 if the TV is unreachable |
-| `/api/shortcuts` | GET | `{"items":[{"label":"Netflix","app_id":"netflix://home"},...]}` — the app shortcut buttons (defaults: Netflix, YouTube) |
-| `/api/shortcuts` | POST | same shape → `{"ok":true}`; max 10 items, label ≤ 31 chars, `app_id` ≤ 127 chars; saved to NVS |
+| `/api/shortcuts` | GET | `{"items":[{"label":"Netflix","app_id":"netflix://home","color":"#e50914"},...]}` — the app shortcut buttons (defaults: Netflix, YouTube); `color` is left out when not set |
+| `/api/shortcuts` | POST | same shape → `{"ok":true}`; max 10 items, label ≤ 31 chars, `app_id` ≤ 127 chars, `color` optional (`#rrggbb`); saved to NVS |
 | `/api/logs` | GET | `?after=<n>` → `{"next":n,"dropped":bool,"text":str}` — new firmware log lines from the in-RAM ring buffer |
 | `/api/repair` | POST | `{}` with `Content-Type: application/json` → `{"ok":true}`, then reboots into pairing (TV shows a new code). Keeps shortcuts and the Samsung token. Also in the UI: logs panel → **Re-pair with TV** |
 
@@ -225,7 +228,7 @@ tools/              gen_cert.sh, gen_proto.sh, test_host.sh, bump_version.sh
 ## Development
 
 ```sh
-pio run                       # build all envs
+pio run -e <env>              # build one env (repeat -e for more)
 pio run -e <env> -t upload    # flash
 pio run -e <env> -t monitor   # serial log, 115200 baud
 ./tools/test_host.sh          # host-side unit tests (framing vs. golden bytes)
@@ -273,15 +276,15 @@ reflashing:
    ✕ to remove, and the swatch to pick a button color (well-known apps get
    their brand color automatically).
 3. **Save** — the list is stored on the ESP32 (NVS), so every phone sees the
-   same buttons. Colors are a per-browser preference kept in
-   `localStorage`.
+   same buttons and colors. (Before colors were stored on the board, each
+   browser kept its own; open the editor and Save once to move yours over.)
 
 Limits: 10 shortcuts, labels up to 31 characters, links up to 127.
 
 **Finding a link that works.** Test candidates live against your TV first:
 
 ```sh
-curl -X POST http://androidtv-remote.local/api/app \
+curl -X POST http://tv.local/api/app \
      -H 'Content-Type: application/json' \
      -d '{"link":"https://www.disneyplus.com"}'
 ```
@@ -296,10 +299,15 @@ Known-working examples (may vary by app version):
 | Prime Video | `https://app.primevideo.com` |
 | Spotify | `spotify://` |
 | YouTube Music | `https://music.youtube.com` |
+| TV4 Play | `tv4play://` |
 
 Many apps accept their website URL as a deep link. If nothing happens on the
 TV, search "<app name> android tv deep link" — anything the app registers as
 an Android intent filter works.
+
+`market://launch?id=<package>` opens an app by its package name on some TVs,
+but not all: a Telia box (Telia Nordic STB, DV8919) drops the control
+connection every time it gets one, and the remote has to reconnect.
 
 ### Apps on a Samsung TV
 
@@ -328,10 +336,11 @@ again.
 In the web UI, open **Edit shortcuts** → **Export to file** on the old board,
 then **Import from file** on the new one, check the list, and press **Save**.
 Nothing is written to the board until Save. The file is the same JSON as
-`GET /api/shortcuts` (plus each button's color), so on firmware older than
+`GET /api/shortcuts`, so on firmware older than
 this feature (no Export button) just open
-`http://androidtv-remote.local/api/shortcuts` and save the page as a `.json`
-file instead. Colors aren't on the device, so files from that URL import
+`http://tv.local/api/shortcuts` (`http://androidtv-remote.local/...` before
+0.9.0) and save the page as a `.json`
+file instead. Firmware that old doesn't store colors, so those files import
 with the default brand colors.
 
 ## Device quirks (learned the hard way)
@@ -350,7 +359,8 @@ with the default brand colors.
   The Chromecast reports `volume_max: 0` and delegates volume to the TV over
   HDMI-CEC; the reference Python library can't change it either. See
   [Volume control](#volume-control) for the Samsung TV fallback — the UI
-  greys the volume buttons unless that's connected.
+  greys the volume buttons unless that's connected. A Telia box (Telia Nordic
+  STB, DV8919) also reports `max: 0`, so it uses the same fallback.
 - **Samsung's WebSocket remote API needs `wss://:8002`, not `ws://:8001`.**
   The simpler-looking plain-HTTP port (which some references suggest is
   enough) got an instant `ms.channel.unauthorized` with no on-screen prompt
@@ -377,8 +387,8 @@ with the default brand colors.
   browser device and the ESP32 are on the *same* SSID; guest networks often
   isolate clients from other networks (this cost us an evening).
 - **Two boards on the same network** — both announce
-  `androidtv-remote.local`. Whichever boots first keeps that name; the other
-  renames itself to `http://androidtv-remote-2.local/`. With the other board
+  `tv.local`. Whichever boots first keeps that name; the other
+  renames itself to `http://tv-2.local/`. With the other board
   off, or booted after, a board always gets the plain name. If both power up
   together (e.g. after a power cut), either one may win. Phones can cache the
   old answer for a minute after you switch boards; toggle WiFi to refresh.

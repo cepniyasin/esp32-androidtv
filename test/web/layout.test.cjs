@@ -1,4 +1,4 @@
-// Layout regression tests for web/index.html, run in headless Chromium
+// Layout (and shortcut color) regression tests for web/index.html, run in headless Chromium
 // against an in-process mock of the firmware's JSON API.
 //
 //   ./tools/test_web.sh          (or: node --test test/web/)
@@ -61,8 +61,8 @@ before(async () => {
       { name: 'Netflix', id: '3201907018807' }, { name: 'YouTube', id: '111299001912' }] });
     if (url.pathname === '/api/shortcuts' && req.method === 'POST') {
       let body = '';
-      req.on('data', c => { body += c; });
-      req.on('end', () => { mock.saved = JSON.parse(body); json({ ok: true }); });
+      req.on('data', d => { body += d; });
+      req.on('end', () => { mock.posted = JSON.parse(body); json({ ok: true }); });
       return;
     }
     if (url.pathname === '/api/shortcuts') return json({ items: mock.shortcuts });
@@ -210,10 +210,39 @@ for (const dev of DEVICES) {
   }
 }
 
+test('button colors come from the device and Save sends them back', async () => {
+  mock.state = 'connected';
+  mock.posted = null;
+  mock.shortcuts = [
+    { label: 'Netflix', app_id: 'netflix://home', color: '#123456' },  // saved color beats the brand color
+    { label: 'Old', app_id: 'old://' },                                // color only in this browser (older version)
+    { label: 'SVT Play', app_id: 'market://launch?id=se.svt.android.svtplay' },  // brand color
+    { label: 'Plain', app_id: 'plain://' },
+  ];
+  const { ctx, page } = await open(DEVICES[2]);
+  try {
+    await page.evaluate(() => localStorage.setItem('shortcutColors', JSON.stringify({ 'old://': '#abcdef', 'netflix://home': '#ffffff' })));
+    await page.reload();
+    await page.waitForFunction(() => document.querySelectorAll('#apps button').length === 4);
+    const shown = await page.evaluate(() =>
+      [...document.querySelectorAll('#apps button')].map(b => b.style.getPropertyValue('--btncolor')));
+    assert.deepEqual(shown, ['#123456', '#abcdef', '#00862f', '']);
+
+    await page.click('#editapps');
+    await page.locator('#editlist input[type=color]').first().fill('#654321');
+    await page.click('#editsave');
+    await page.waitForFunction(() => !document.querySelector('#editpanel').classList.contains('visible'));
+    assert.deepEqual(mock.posted.items.map(i => i.color), ['#654321', '#abcdef', '#00862f', undefined]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('shortcutColors')), null);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('Samsung app picker adds a samsung:<id> shortcut', async () => {
   mock.state = 'connected';
   mock.shortcuts = [{ label: 'Netflix', app_id: 'samsung:3201907018807' }];
-  mock.saved = null;
+  mock.posted = null;
   const { ctx, page } = await open(DEVICES[2]);
   try {
     await page.click('#editapps');
@@ -224,7 +253,7 @@ test('Samsung app picker adds a samsung:<id> shortcut', async () => {
     assert.equal(await page.isDisabled('button[aria-label="Added YouTube"]'), true);
     await page.click('#editsave');
     await page.waitForFunction(() => !document.getElementById('editpanel').classList.contains('visible'));
-    assert.deepEqual(mock.saved.items.map(i => i.app_id), ['samsung:3201907018807', 'samsung:111299001912']);
+    assert.deepEqual(mock.posted.items.map(i => i.app_id), ['samsung:3201907018807', 'samsung:111299001912']);
   } finally {
     await ctx.close();
   }

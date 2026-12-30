@@ -1,5 +1,6 @@
 #include "shortcuts.h"
 
+#include <ctype.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -46,7 +47,24 @@ void shortcuts_load(AppShortcuts *out)
     }
 }
 
-// Rejects a list that would exceed the caps or that carries an empty or
+// "" (not set) or exactly "#rrggbb".
+static bool valid_color(const char *c)
+{
+    if (c[0] == '\0') {
+        return true;
+    }
+    if (c[0] != '#') {
+        return false;
+    }
+    for (int i = 1; i <= 6; i++) {
+        if (!isxdigit((unsigned char)c[i])) {
+            return false;  // also stops at an early NUL
+        }
+    }
+    return c[7] == '\0';
+}
+
+// Rejects a list that would exceed the caps, has a malformed color, or carries an empty or
 // non-NUL-terminated (i.e. overlong) label/app_id — the same guards the web
 // handler applies, enforced here too so no bad list can reach flash.
 static bool valid(const AppShortcuts *in)
@@ -61,6 +79,9 @@ static bool valid(const AppShortcuts *in)
             return false;
         }
         if (id_len == 0 || id_len >= sizeof(in->items[i].app_id)) {
+            return false;
+        }
+        if (!valid_color(in->items[i].color)) {
             return false;
         }
     }
